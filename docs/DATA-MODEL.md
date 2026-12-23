@@ -41,24 +41,25 @@ including the running version's); older ones are deleted. The local server also 
 
 ## Trades
 
-| Field           | Type                                          | Required           | Meaning                                                                                |
-| --------------- | --------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| `date`          | `"YYYY-MM-DD"`                                | yes                | Day the item was crafted or bought.                                                    |
-| `item`          | string                                        | yes                | Item name, normally the French in-game name.                                           |
-| `cat`           | `"craft"` \| `"resale"`                       | yes                | _Craft/FM_ or _Achat/revente_.                                                         |
-| `cost`          | integer ≥ 0                                   | yes                | Kamas invested, including runes for FM.                                                |
-| `expected`      | integer ≥ 0                                   | yes                | Planned sale price.                                                                    |
-| `sold`          | boolean                                       | yes                | Sold or still listed.                                                                  |
-| `soldPrice`     | integer \| null                               | when sold          | Real sale price.                                                                       |
-| `soldDate`      | `"YYYY-MM-DD"` \| null                        | no                 | Sale day; null for rows imported from the old sheet.                                   |
-| `hdvTax`        | `2` \| `1` \| `0`                             | no                 | Auction-house tax in % (listed, price updated before Dofus 3.8, none).                 |
-| `repriced`      | `true`                                        | no                 | Listed at `expected`, then its price was updated to `soldPrice`; only with `hdvTax` 2. |
-| `recipe`        | `[ingredientId, quantity, unitPrice\|null][]` | no                 | Ingredient breakdown at the time of the craft.                                         |
-| `runes`         | integer                                       | no                 | Runes / forgemagie spend included in `cost`.                                           |
-| `qty`           | integer 2–9999                                | no                 | Items in the lot (×10 crafts); absent means 1.                                         |
-| `source`        | `"sheet"`                                     | no                 | Set on rows imported from a spreadsheet.                                               |
-| `schemaVersion` | integer                                       | written by the app | Currently `1`.                                                                         |
-| `updatedAt`     | ISO timestamp                                 | written by the app | Last write.                                                                            |
+| Field           | Type                                          | Required           | Meaning                                                                                         |
+| --------------- | --------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `date`          | `"YYYY-MM-DD"`                                | yes                | Day the item was crafted or bought.                                                             |
+| `item`          | string                                        | yes                | Item name, normally the French in-game name.                                                    |
+| `cat`           | `"craft"` \| `"resale"`                       | yes                | _Craft/FM_ or _Revente sans FM_.                                                                |
+| `cost`          | integer ≥ 0                                   | yes                | Kamas invested, including runes for FM.                                                         |
+| `expected`      | integer ≥ 0                                   | yes                | Planned sale price.                                                                             |
+| `sold`          | boolean                                       | yes                | Sold or still listed.                                                                           |
+| `soldPrice`     | integer \| null                               | when sold          | Real sale price.                                                                                |
+| `soldDate`      | `"YYYY-MM-DD"` \| null                        | no                 | Sale day; null for rows imported from the old sheet.                                            |
+| `hdvTax`        | `2` \| `1` \| `0`                             | no                 | Auction-house tax in % (listed, price updated before Dofus 3.8, none).                          |
+| `repriced`      | `true`                                        | no                 | Listed at `expected`, then its price was updated to `soldPrice`; only with `hdvTax` 2.          |
+| `recipe`        | `[ingredientId, quantity, unitPrice\|null][]` | no                 | Ingredient breakdown at the time of the craft.                                                  |
+| `runes`         | integer                                       | no                 | Runes / forgemagie spend included in `cost`.                                                    |
+| `bought`        | `true`                                        | no                 | Bought to be forged, not crafted; only with `cat` `"craft"`. Purchase price = `cost` − `runes`. |
+| `qty`           | integer 2–9999                                | no                 | Items in the lot (×10 crafts); absent means 1.                                                  |
+| `source`        | `"sheet"`                                     | no                 | Set on rows imported from a spreadsheet.                                                        |
+| `schemaVersion` | integer                                       | written by the app | Currently `1`.                                                                                  |
+| `updatedAt`     | ISO timestamp                                 | written by the app | Last write.                                                                                     |
 
 Ids: `s001`…`s033` for the rows imported at set-up; new trades use `t<time><random>`.
 
@@ -117,4 +118,4 @@ Date | Item | Catégorie | Investissement | Vente potentielle | Bénéfice | Bé
 The first eight columns are the original spreadsheet's, so old and new pastes import the same
 way. _Bénéfice_ is realised for sold rows and expected otherwise, after the tax. _Taxe HDV_ is the
 rate (`2 %`, `1 %`, `0 %`), or `2 % + prix modifié` for a `repriced` trade; on import a ticked box (`TRUE`, `VRAI`…) also means 2 %. _Prix de vente_ and _Date de vente_ are empty for unsold rows. `parseSheetPaste` reads all of them back, so an export
-re-imports without loss except for `recipe`, `runes` and `updatedAt`.
+re-imports without loss except for `recipe`, `runes`, `bought` and `updatedAt`.

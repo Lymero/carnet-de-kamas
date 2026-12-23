@@ -52,7 +52,7 @@ export function createAnalysisView({ onItem }) {
         ${key === CATEGORY.CRAFT && b.fm ? `<div class="hint">dont FM ${formatCompact(b.fm)} · ${formatPercent(ratioPercent(b.fm, b.cost)).replace("+", "")} de l'investi</div>` : ""}</div>`;
     };
     root.innerHTML = `
-      <div class="split">${panel(CATEGORY.CRAFT, "Craft / FM")}${panel(CATEGORY.RESALE, "Achat / revente")}</div>
+      <div class="split">${panel(CATEGORY.CRAFT, "Craft / FM")}${panel(CATEGORY.RESALE, "Revente sans FM")}</div>
       <div class="panel chart"><h3>Bénéfice réalisé par mois</h3>${monthlyProfitChart(byMonth(state.trades, CHART_MONTHS))}</div>
       <div class="panel"><h3>Par objet</h3><div class="scroll"><table class="grid">
         <thead>${sortHeader(COLUMNS, sort)}</thead>

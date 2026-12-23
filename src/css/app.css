@@ -334,6 +334,21 @@ input.kamas {
   color: var(--surface);
   font-weight: 600;
 }
+/* Crafted or bought: a detail of the type above it, so it is lighter. */
+.seg.origin[hidden] {
+  display: none;
+}
+.seg.origin {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.seg.origin button {
+  padding: 5px 8px;
+}
+.seg.origin button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
 .btn {
   border: 1px solid var(--line);
   background: var(--surface);
@@ -452,6 +467,15 @@ input.kamas {
 }
 .recipe input[readonly] {
   background: transparent;
+}
+/* A bought item's price: one line, lined up with the FM total under it. */
+.recipe.buy {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 13px;
+}
+.recipe.buy input {
+  width: 110px;
 }
 /* Ingredients and FM fold away; their summary keeps the subtotal in view. */
 .recipe .fold summary {

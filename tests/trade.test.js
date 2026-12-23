@@ -142,6 +142,12 @@ test("a repriced trade pays the listing tax, then the tax on the price change", 
   assert.equal(auctionTax(markSold(listed, 2_500_000, "2026-12-20")), 40_000 + 10_000);
 });
 
+test("bought is kept only on a Craft/FM trade", () => {
+  assert.equal(normalizeTrade("a", { item: "x", cat: "craft", bought: true }).bought, true);
+  assert.ok(!("bought" in normalizeTrade("a", { item: "x", cat: "resale", bought: true })));
+  assert.ok(!("bought" in normalizeTrade("a", { item: "x", cat: "craft", bought: "yes" })));
+});
+
 test("repriced is kept only with the listing tax", () => {
   assert.equal(normalizeTrade("a", { item: "x", hdvTax: 2, repriced: true }).repriced, true);
   assert.ok(!("repriced" in normalizeTrade("a", { item: "x", hdvTax: 1, repriced: true })));

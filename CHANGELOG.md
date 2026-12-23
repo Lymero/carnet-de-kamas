@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **Items bought to be forged**: type _Craft / FM_ has a _Crafté_ / _Acheté_ choice. With
+  _Acheté_, the recipe is replaced by _Prix d'achat_ and the investment is that price plus FM.
+  Picking the item again, and _Refaire_, remember the choice.
+
 ### Changed
 
+- **_Achat / revente_ is now called _Revente sans FM_**, in the form, the filters, _Analyse_ and
+  the spreadsheet export. Trades already recorded and tables already exported are read as before.
 - **Price updates at the HDV follow Dofus 3.8**: the 1 % choice is replaced by _2 % + prix
   modifié_, in the sale form and the edit dialog. The 2 % listing tax is counted on the planned
   price, then lowering the price costs 2 % of the new price, and raising it costs 2 % of the

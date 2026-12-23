@@ -182,7 +182,7 @@ test("with a craft's recipe shown, the lots bought fill its unit prices", async 
   expect(await cost(page)).toBe(kamas(await page.locator("#r-tot").textContent()));
   await expect(page.locator("#f-shots-check")).toHaveText("Vérifier (42)");
 
-  // Achat / revente: no recipe, the buttons go back under the investment, which gets the total.
+  // Revente sans FM: no recipe, the buttons go back under the investment, which gets the total.
   await page.click('#f-cat button[data-v="resale"]');
   await expect(page.locator("#recipeBox #f-shots")).toHaveCount(0);
   await expect(page.locator("#f-shots")).toBeVisible();

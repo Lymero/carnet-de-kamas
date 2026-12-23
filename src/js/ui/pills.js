@@ -1,5 +1,5 @@
 /**
- * @file Small trade markers, the same in every list: the type badge (Craft/FM, Achat/revente),
+ * @file Small trade markers, the same in every list: the type badge (Craft/FM, Revente sans FM),
  * one shape where only the colour tells the types apart, and the status dot.
  */
 

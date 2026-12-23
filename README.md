@@ -80,8 +80,13 @@ Forgemagie has its own _FM_ box under the recipe, its total in the header: type 
 the whole operation (it is not multiplied by **×**), or fill _Avant_ / _Après_: your kamas and the
 value of your runes before and after forging. What you spent, (kamas + runes before) − (kamas +
 runes after), shown as you type, becomes the FM cost. The investment is the ingredients plus FM.
-The FM cost recorded with each craft shows in _Historique_ (_dont FM_, part of _Investi_) and in
+The FM cost recorded with each trade shows in _Historique_ (_dont FM_, part of _Investi_) and in
 _Analyse_.
+
+**Price an item bought to be forged.** With type _Craft / FM_, choose _Acheté_ instead of
+_Crafté_: the recipe is replaced by _Prix d'achat_, and the investment is that price plus FM.
+Typing the investment sets the purchase price. The next time you pick the item, the form
+remembers that you bought it. _Revente sans FM_ is for items resold as they were bought.
 
 **Investment from chat screenshots.** Copy a screenshot of the game chat and paste it
 anywhere in the app (Ctrl+V), drop it on the form, or use _Captures_. The

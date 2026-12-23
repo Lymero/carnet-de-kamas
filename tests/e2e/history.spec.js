@@ -176,7 +176,7 @@ test("export copies a sheet with the sale columns", async ({ page, context }) =>
     "Date de vente",
     "Taxe HDV",
   ]);
-  expect(first.split(TAB).slice(0, 5)).toEqual(["2026-01-10", "Kokulte", "Achat/revente", "500000", "700000"]);
+  expect(first.split(TAB).slice(0, 5)).toEqual(["2026-01-10", "Kokulte", "Revente sans FM", "500000", "700000"]);
 });
 
 test("export falls back to a copy dialog when the clipboard is blocked", async ({ page }) => {

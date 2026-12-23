@@ -58,7 +58,9 @@ export function createDialogs(dialog, { state, actions }) {
               `${esc(qty)}× ${esc(catalog.ingredientName(id))}${price != null ? ` à ${formatCompact(price)}` : ""}`,
           )
           .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}` : ""}</div>`
-      : "";
+      : trade.bought
+        ? `<div class="hint">Objet acheté${trade.runes ? ` · dont FM ${formatCompact(trade.runes)}` : ""}</div>`
+        : "";
     show(
       `
       <h2 id="dlg-title">${esc(trade.item)}</h2>
@@ -142,6 +144,7 @@ export function createDialogs(dialog, { state, actions }) {
         };
         // A lot of one is the default: not stored.
         if (qty === 1) delete edited.qty;
+        if (edited.cat !== CATEGORY.CRAFT) delete edited.bought;
         await actions.updateTrade(edited);
         dialog.close();
       });
