@@ -19,9 +19,7 @@ import { isKamas } from "./kamas.js";
  * @property {string} id            Document id in the `trades` collection.
  * @property {string} date          ISO date the item was crafted or bought.
  * @property {string} item          Item name as the player typed or picked it.
- * @property {"craft"|"resale"} cat Craft/FM or Revente sans FM (bought and resold as is).
- * @property {true} [bought]        The item was bought to be forged (FM), not crafted. Only with
- *                                  `cat` "craft"; its purchase price is `cost` − `runes`.
+ * @property {"craft"|"resale"} cat Craft, or Achat: bought, for `cost` − `runes`.
  * @property {number} cost          Kamas invested (whole number, ≥ 0).
  * @property {number} expected      Price the player plans to sell at.
  * @property {boolean} sold         Whether the item has been sold.
@@ -77,7 +75,6 @@ export function normalizeTrade(id, raw = {}) {
   if (typeof raw.runes !== "number" || !Number.isFinite(raw.runes)) delete trade.runes;
   if (typeof raw.source !== "string") delete trade.source;
   if (raw.repriced !== true || trade.hdvTax !== HDV_TAX.LISTING) delete trade.repriced;
-  if (raw.bought !== true || trade.cat !== CATEGORY.CRAFT) delete trade.bought;
   if (!isLotSize(raw.qty) || raw.qty === 1) delete trade.qty;
   return trade;
 }

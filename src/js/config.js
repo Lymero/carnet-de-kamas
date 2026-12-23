@@ -13,8 +13,8 @@ export const CATEGORY = Object.freeze({
 
 /** Human labels for each category, as shown in the UI. */
 export const CATEGORY_LABEL = Object.freeze({
-  [CATEGORY.CRAFT]: "Craft/FM",
-  [CATEGORY.RESALE]: "Revente sans FM",
+  [CATEGORY.CRAFT]: "Craft",
+  [CATEGORY.RESALE]: "Achat",
 });
 
 /** Version written on every trade document; bump when the shape changes (see docs/DATA-MODEL.md). */

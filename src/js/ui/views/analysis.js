@@ -1,8 +1,8 @@
 /**
- * @file "Analyse" view: craft vs. resale, profit per month, and results per item.
+ * @file "Analyse" view: crafted vs. bought items, profit per month, and results per item.
  */
 
-import { CATEGORY, CHART_MONTHS } from "../../config.js";
+import { CATEGORY, CATEGORY_LABEL, CHART_MONTHS } from "../../config.js";
 import { formatCompact, formatPercent, ratioPercent, signClass } from "../../domain/kamas.js";
 import { byCategory, byItem, byMonth } from "../../domain/stats.js";
 import { normalize, plural } from "../../domain/text.js";
@@ -45,14 +45,14 @@ export function createAnalysisView({ onItem }) {
     }
     const cats = byCategory(state.trades);
     const items = sortRows(byItem(state.trades), COLUMNS, sort, (a, b) => b.profit - a.profit);
-    const panel = (key, label) => {
+    const panel = (key) => {
       const b = cats[key];
-      return `<div class="panel"><h3>${label}</h3><div class="big ${signClass(b.profit)}">${formatCompact(b.profit)}</div>
+      return `<div class="panel"><h3>${CATEGORY_LABEL[key]}</h3><div class="big ${signClass(b.profit)}">${formatCompact(b.profit)}</div>
         <div class="hint">${plural(b.count, "vente")} · rendement ${formatPercent(ratioPercent(b.profit, b.cost))} · ${formatCompact(b.count ? b.profit / b.count : NaN)} par vente</div>
-        ${key === CATEGORY.CRAFT && b.fm ? `<div class="hint">dont FM ${formatCompact(b.fm)} · ${formatPercent(ratioPercent(b.fm, b.cost)).replace("+", "")} de l'investi</div>` : ""}</div>`;
+        ${b.fm ? `<div class="hint">dont FM ${formatCompact(b.fm)} · ${formatPercent(ratioPercent(b.fm, b.cost)).replace("+", "")} de l'investi</div>` : ""}</div>`;
     };
     root.innerHTML = `
-      <div class="split">${panel(CATEGORY.CRAFT, "Craft / FM")}${panel(CATEGORY.RESALE, "Revente sans FM")}</div>
+      <div class="split">${panel(CATEGORY.CRAFT)}${panel(CATEGORY.RESALE)}</div>
       <div class="panel chart"><h3>Bénéfice réalisé par mois</h3>${monthlyProfitChart(byMonth(state.trades, CHART_MONTHS))}</div>
       <div class="panel"><h3>Par objet</h3><div class="scroll"><table class="grid">
         <thead>${sortHeader(COLUMNS, sort)}</thead>

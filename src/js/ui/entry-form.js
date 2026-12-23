@@ -1,6 +1,6 @@
 /**
- * @file "Nouvelle opération" form: item autocomplete, category and origin (crafted or
- * bought) toggles, recipe and FM cost helper, and profit preview.
+ * @file "Nouvelle opération" form: item autocomplete, type toggle (crafted or bought),
+ * recipe and FM cost helper, and profit preview.
  *
  * The form owns its own draft state (what is being typed). It reads app state
  * for history and remembered prices, and submits through `actions.addTrade`.
@@ -43,7 +43,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     item: /** @type {HTMLInputElement} */ ($("#f-item", form)),
     list: $("#f-item-list", form),
     cat: $("#f-cat", form),
-    origin: $("#f-origin", form),
     recipe: $("#recipeBox", form),
     cost: /** @type {HTMLInputElement} */ ($("#f-cost", form)),
     expected: /** @type {HTMLInputElement} */ ($("#f-exp", form)),
@@ -58,11 +57,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
 
   /** Draft state of the recipe helper. `costFollowsRecipe` turns off once the user edits the cost by hand. */
   const draft = {
-    cat: CATEGORY.CRAFT,
-    /** With type Craft/FM: the item was bought to be forged, so it has a purchase price and no recipe. */
-    bought: false,
-    /** The player clicked the origin for this entry: picking an item no longer changes it. */
-    originChosen: false,
+    /** @type {import("../domain/trade.js").Trade["cat"]} */ cat: CATEGORY.CRAFT,
+    /** The player clicked the type for this entry: picking an item no longer changes it. */
+    catChosen: false,
     /** @type {number|null} Purchase price of a bought item; the investment is this plus FM. */
     buy: null,
     /** @type {import("../data/catalog.js").CatalogItem|null} */ craftItem: null,
@@ -113,9 +110,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   const runesTotal = () => balanceFm() ?? draft.runes;
   const ingredientsTotal = () => (draft.craftItem ? recipeCost(draft.craftItem.recipe, priceOf).total * draft.qty : 0);
   /** The item is priced from its recipe (when the catalog has one). */
-  const crafting = () => draft.cat === CATEGORY.CRAFT && !draft.bought;
+  const crafting = () => draft.cat === CATEGORY.CRAFT;
   /** The item is priced from what it was bought for, plus FM. */
-  const buying = () => draft.cat === CATEGORY.CRAFT && draft.bought;
+  const buying = () => draft.cat === CATEGORY.RESALE;
   const currentRecipeTotal = () => (draft.craftItem ? ingredientsTotal() + runesTotal() : 0);
   const runesValue = () => {
     const v = balanceFm() ?? draft.runes;
@@ -135,7 +132,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     return { text: formatKamas(used), calc: `= ${calc}`, cls: "" };
   };
 
-  // ----- category and origin -----
+  // ----- category -----
   /** Writes an amount in the investment field; zero leaves it empty. @param {number} amount */
   const showCost = (amount) => {
     el.cost.value = amount ? formatKamas(amount) : "";
@@ -145,11 +142,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     const buy = evaluateKamas(el.cost.value) - runesTotal();
     draft.buy = isKamas(buy) ? buy : null;
   }
-  /**
-   * @param {string} cat
-   * @param {boolean} [bought]  the item was bought, not crafted; only matters for Craft/FM
-   */
-  function setType(cat, bought = draft.bought) {
+  /** @param {import("../domain/trade.js").Trade["cat"]} cat */
+  function setCategory(cat) {
     const wasBuying = buying();
     const typed = el.cost.value.trim();
     // A craft's cost, computed or copied from the last one, is not a purchase price.
@@ -157,12 +151,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       crafting() &&
       (typed === prefilled.cost ||
         (draft.craftItem && draft.costFollowsRecipe && evaluateKamas(typed) === currentRecipeTotal()));
-    Object.assign(draft, { cat, bought });
-    const press = (/** @type {HTMLElement} */ group, /** @type {string} */ value) =>
-      $$("button", group).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === value)));
-    press(el.cat, cat);
-    press(el.origin, bought ? "bought" : "crafted");
-    el.origin.hidden = cat !== CATEGORY.CRAFT;
+    draft.cat = cat;
+    $$("button", el.cat).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cat)));
     if (buying() && !wasBuying) {
       if (typed && !craftCost) buyFromCost();
       else showCost((draft.buy ?? 0) + runesTotal());
@@ -174,20 +164,11 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     renderRecipe();
     updatePreview();
   }
-  /** Where the item of a past trade came from; a plain resale does not say, so nothing changes. */
-  const originOf = (/** @type {import("../domain/trade.js").Trade} */ trade) =>
-    trade.cat === CATEGORY.CRAFT ? Boolean(trade.bought) : draft.bought;
   el.cat.addEventListener("click", (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest("button");
     if (!b) return;
-    draft.originChosen = false;
-    setType(b.dataset.v);
-  });
-  el.origin.addEventListener("click", (e) => {
-    const b = /** @type {HTMLElement} */ (e.target).closest("button");
-    if (!b) return;
-    draft.originChosen = true;
-    setType(CATEGORY.CRAFT, b.dataset.v === "bought");
+    draft.catChosen = true;
+    setCategory(b.dataset.v === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT);
   });
 
   // ----- item + autocomplete -----
@@ -216,11 +197,10 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       const v = el[key].value.trim();
       return !v || v === prefilled[key];
     };
-    const lastCrafted = last.cat === CATEGORY.CRAFT && !last.bought;
     const withRecipe = draft.craftItem && crafting();
-    const qty = withRecipe && lastCrafted ? craftsIn(last) : null;
+    const qty = withRecipe && last.cat === CATEGORY.CRAFT ? craftsIn(last) : null;
     if (qty && free("cost") && free("expected")) draft.qty = qty;
-    if (free("cost") && isKamas(last.cost) && lastCrafted === crafting()) {
+    if (free("cost") && isKamas(last.cost) && last.cat === draft.cat) {
       el.cost.value = prefilled.cost = formatKamas(last.cost);
       if (withRecipe) draft.costFollowsRecipe = false;
       if (buying()) {
@@ -267,9 +247,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     getSuggestions: (q) => state.get().catalog.suggest(q, itemHistory(state.get().trades)),
     onInput: syncItem,
     onPick: (s) => {
-      // Default the type and amounts to what the player did last time with this item.
+      // Default the category and amounts to what the player did last time with this item.
       const past = pastOf(s.name);
-      if (past && !draft.originChosen) setType(past.lastCat, originOf(past.last));
+      if (past && !draft.catChosen) setCategory(past.last.cat);
       syncItem();
       prefillFrom(past);
       el.cost.focus();
@@ -299,7 +279,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       form.dispatchEvent(new Event("recipechange"));
       return;
     }
-    if (!item || !crafting()) {
+    if (!item) {
       el.recipe.innerHTML = "";
       form.dispatchEvent(new Event("recipechange"));
       return;
@@ -470,7 +450,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     el.date.value = todayIso();
     el.tax.value = loadTaxPreference();
     Object.assign(draft, {
-      originChosen: false,
+      catChosen: false,
       buy: null,
       craftItem: null,
       unitPrices: {},
@@ -480,7 +460,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       costFollowsRecipe: true,
       open: { ing: false, fm: false },
     });
-    setType(draft.cat);
+    setCategory(draft.cat);
     showLastSale();
   }
   /**
@@ -494,7 +474,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   function fill(trade) {
     reset();
     el.item.value = trade.item;
-    setType(trade.cat, originOf(trade));
+    setCategory(trade.cat);
     syncItem();
     el.expected.value = formatKamas(trade.expected);
     el.tax.value = newTradeTaxChoice(trade);
@@ -545,9 +525,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
         ...taxFromChoice(el.tax.value),
       };
       if (buying()) {
-        trade.bought = true;
-        trade.runes = runesTotal();
-      } else if (draft.craftItem && crafting()) {
+        if (runesTotal()) trade.runes = runesTotal();
+      } else if (draft.craftItem) {
         trade.recipe = draft.craftItem.recipe.map(([id, qty]) => [id, qty * draft.qty, priceOf(id) ?? null]);
         trade.runes = runesTotal();
         if (draft.qty > 1) trade.qty = draft.qty;
