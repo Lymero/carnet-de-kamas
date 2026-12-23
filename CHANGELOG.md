@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Price updates at the HDV follow Dofus 3.8**: the 1 % choice is replaced by _2 % + prix
+  modifié_, in the sale form and the edit dialog. The 2 % listing tax is counted on the planned
+  price, then lowering the price costs 2 % of the new price, and raising it costs 2 % of the
+  increase only. Trades already recorded at 1 % keep that rate and their profit.
+
 ## 3.4.2 (2026-11-22)
 
 ### Fixed

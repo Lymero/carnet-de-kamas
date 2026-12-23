@@ -5,7 +5,7 @@
  * The full field reference is in docs/DATA-MODEL.md.
  */
 
-import { CATEGORY, HDV_TAX, ITEM_NAME_MAX, LOT_MAX, SCHEMA_VERSION } from "../config.js";
+import { CATEGORY, HDV_TAX, ITEM_NAME_MAX, LOT_MAX, PRICE_CHANGE_TAX, SCHEMA_VERSION } from "../config.js";
 import { isIsoDate } from "./dates.js";
 import { isKamas } from "./kamas.js";
 
@@ -26,8 +26,10 @@ import { isKamas } from "./kamas.js";
  * @property {number|null} soldPrice Actual sale price, set when sold.
  * @property {string|null} soldDate ISO date of the sale, when known.
  * @property {number} hdvTax        Auction-house tax paid, in percent of the price: 2 when the
- *                                  item was listed, 1 when its price was updated, 0 for none
- *                                  (see `auctionTax` and `HDV_TAX`).
+ *                                  item was listed, 1 when its price was updated before Dofus 3.8,
+ *                                  0 for none (see `auctionTax` and `HDV_TAX`).
+ * @property {true} [repriced]      The item was listed at `expected`, then its price was updated to
+ *                                  the one it sold at, which is taxed too. Only with the listing tax.
  * @property {RecipeLine[]} [recipe] Ingredient breakdown, for crafts priced with the recipe helper.
  * @property {number} [runes]       Kamas spent on runes / forgemagie for this craft.
  * @property {number} [qty]         Number of items in the lot (×10 crafts), when more than one.
@@ -72,6 +74,7 @@ export function normalizeTrade(id, raw = {}) {
   else delete trade.recipe;
   if (typeof raw.runes !== "number" || !Number.isFinite(raw.runes)) delete trade.runes;
   if (typeof raw.source !== "string") delete trade.source;
+  if (raw.repriced !== true || trade.hdvTax !== HDV_TAX.LISTING) delete trade.repriced;
   if (!isLotSize(raw.qty) || raw.qty === 1) delete trade.qty;
   return trade;
 }
@@ -134,14 +137,45 @@ export function salePrice(t) {
 /** The tax rates a trade may carry, in percent. */
 const TAX_RATES = Object.values(HDV_TAX);
 
+/** @param {number} amount @param {number} rate in percent @returns {number} whole kamas */
+const percentOf = (amount, rate) => Math.round((amount * rate) / 100);
+
+/**
+ * Tax on updating a price at the auction house: on the whole new price when it is lowered,
+ * on the increase only when it is raised.
+ * @param {number} from
+ * @param {number} to
+ * @returns {number} whole kamas
+ */
+export function priceChangeTax(from, to) {
+  return percentOf(to < from ? to : to - from, PRICE_CHANGE_TAX);
+}
+
 /**
  * Auction-house tax paid on the trade: its rate (`hdvTax`, in percent) of the price
- * it sells at, or of the planned price until then.
- * @param {Pick<Trade, "hdvTax"|"sold"|"soldPrice"|"expected">} t
+ * it sells at, or of the planned price until then. When its price was updated (`repriced`),
+ * the listing tax is on the planned price, plus the tax on changing it to the sale price.
+ * @param {Pick<Trade, "hdvTax"|"repriced"|"sold"|"soldPrice"|"expected">} t
  * @returns {number} whole kamas
  */
 export function auctionTax(t) {
-  return Math.round((salePrice(t) * (t.hdvTax ?? HDV_TAX.NONE)) / 100);
+  const rate = t.hdvTax ?? HDV_TAX.NONE;
+  if (!t.repriced) return percentOf(salePrice(t), rate);
+  return percentOf(t.expected, rate) + priceChangeTax(t.expected, salePrice(t));
+}
+
+/**
+ * Returns a copy of the trade with another auction-house tax.
+ * @template {Partial<Trade>} T
+ * @param {T} t
+ * @param {Pick<Trade, "hdvTax"|"repriced">} tax
+ * @returns {T}
+ */
+export function withTax(t, { hdvTax, repriced }) {
+  const copy = { ...t, hdvTax };
+  if (repriced) copy.repriced = true;
+  else delete copy.repriced;
+  return copy;
 }
 
 /**

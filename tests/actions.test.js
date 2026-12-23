@@ -115,26 +115,26 @@ test("importDrafts stops at the first failure and says how many were saved", asy
   );
 });
 
-test("a sale can record another tax rate, as when the price was updated at the HDV", async () => {
+test("a sale can record another tax, as when the price was updated at the HDV", async () => {
   const { state, actions } = setup();
   const { trade } = await actions.addTrade({ ...draft, hdvTax: 2 });
-  await actions.sell(trade, 3_000_000, "2026-11-20", 1);
-  assert.equal(state.get().trades[0].hdvTax, 1);
+  await actions.sell(trade, 3_000_000, "2026-11-20", { hdvTax: 2, repriced: true });
+  assert.equal(state.get().trades[0].repriced, true);
   await actions.sell(state.get().trades[0], 3_000_000, "2026-11-20");
-  assert.equal(state.get().trades[0].hdvTax, 1, "the trade's own rate by default");
+  assert.equal(state.get().trades[0].repriced, true, "the trade's own tax by default");
 });
 
 test("selling part of a lot leaves the rest for sale", async () => {
   const { state, actions } = setup();
   const { trade } = await actions.addTrade({ ...draft, qty: 10, hdvTax: 2 });
-  const sold = await actions.sell(trade, 1_500_000, "2026-11-20", 1, 4);
+  const sold = await actions.sell(trade, 1_500_000, "2026-11-20", { hdvTax: 2, repriced: true }, 4);
   const byId = Object.fromEntries(state.get().trades.map((t) => [t.id, t]));
   assert.equal(Object.keys(byId).length, 2);
-  assert.deepEqual([byId[sold.id].qty, byId[sold.id].cost, byId[sold.id].hdvTax], [4, 800_000, 1]);
+  assert.deepEqual([byId[sold.id].qty, byId[sold.id].cost, byId[sold.id].repriced], [4, 800_000, true]);
   assert.deepEqual([byId[trade.id].qty, byId[trade.id].cost, byId[trade.id].sold], [6, 1_200_000, false]);
-  assert.equal(byId[trade.id].hdvTax, 2, "the rest keeps its own tax rate");
+  assert.ok(!("repriced" in byId[trade.id]), "the rest keeps its own tax");
 
-  await assert.rejects(actions.sell(byId[trade.id], 1, "2026-11-20", 2, 7), /Quantité vendue invalide/);
+  await assert.rejects(actions.sell(byId[trade.id], 1, "2026-11-20", { hdvTax: 2 }, 7), /Quantité vendue invalide/);
   await actions.sell(byId[trade.id], 2_000_000, "2026-11-21");
   assert.equal(state.get().trades.filter((t) => !t.sold).length, 0, "selling the rest sells the trade itself");
 });

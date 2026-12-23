@@ -61,11 +61,14 @@ under the field while you type and replaces the calculation when you leave the f
 can be short: `250k`, `1.8m`, or `6m5` for 6 500 000.
 
 **Auction-house tax.** Pick the _Taxe HDV_ paid on the trade: **2 %** when the item is put up
-for sale (the default), **1 %** when its price was updated, or none. That share of the price is
-deducted from the profit: of the planned price until the item sells, then of the real sale
-price. The form remembers your last choice, and the rate can
-be changed when recording the sale (_Vendu_) or in the edit dialog. Trades recorded before
-this option have no tax.
+for sale (the default), or none. That share of the price is deducted from the profit: of the
+planned price until the item sells, then of the real sale price. The form remembers your last
+choice, and the tax can be changed when recording the sale (_Vendu_) or in the edit dialog.
+
+If you updated the price at the HDV, pick **2 % + prix modifié** there. _Vente prévue_ is then the
+price you first listed at and _Vendu à_ the new one. On top of the 2 % of the first price, lowering
+it costs 2 % of the new price, and raising it costs 2 % of the increase only. Trades recorded with
+the 1 % rate from before Dofus 3.8 keep it, and those recorded before this option have no tax.
 
 **Price a craft.** Pick a craftable item with type _Craft / FM_ and enter unit prices in the
 recipe box (_Recette_ starts folded, showing its subtotal). Editing the investment by hand

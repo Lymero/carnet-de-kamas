@@ -15,7 +15,13 @@ import { normalize } from "../domain/text.js";
 import { profit } from "../domain/trade.js";
 import { attachAutocomplete } from "./autocomplete.js";
 import { closeOnClickOutside } from "./dismiss.js";
-import { loadTaxPreference, saveTaxPreference, taxOptions } from "./hdv-tax.js";
+import {
+  loadTaxPreference,
+  newTradeTaxChoice,
+  newTradeTaxOptions,
+  saveTaxPreference,
+  taxFromChoice,
+} from "./hdv-tax.js";
 import { $, $$, esc, runAction, toast } from "./dom.js";
 
 /**
@@ -355,13 +361,13 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   });
   el.expected.addEventListener("input", updatePreview);
   el.tax.addEventListener("change", () => {
-    saveTaxPreference(Number(el.tax.value));
+    saveTaxPreference(el.tax.value);
     updatePreview();
   });
   function updatePreview() {
     const cost = evaluateKamas(el.cost.value);
     const expected = evaluateKamas(el.expected.value);
-    const planned = { cost, expected, sold: false, soldPrice: null, hdvTax: Number(el.tax.value) };
+    const planned = { cost, expected, sold: false, soldPrice: null, ...taxFromChoice(el.tax.value) };
     if (Number.isNaN(cost) || Number.isNaN(expected)) {
       el.preview.textContent = "—";
       el.preview.className = "num";
@@ -378,7 +384,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     form.reset();
     prefilled = {};
     el.date.value = todayIso();
-    el.tax.value = String(loadTaxPreference());
+    el.tax.value = loadTaxPreference();
     Object.assign(draft, {
       craftItem: null,
       unitPrices: {},
@@ -405,7 +411,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     setCategory(trade.cat);
     syncItem();
     el.expected.value = formatKamas(trade.expected);
-    el.tax.value = String(trade.hdvTax);
+    el.tax.value = newTradeTaxChoice(trade);
     const item = draft.craftItem;
     const withRecipe = Boolean(item && trade.cat === CATEGORY.CRAFT && trade.recipe?.length);
     if (item && withRecipe) {
@@ -446,7 +452,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
         sold,
         soldPrice: sold ? expected : null,
         soldDate: sold ? todayIso() : null,
-        hdvTax: Number(el.tax.value),
+        ...taxFromChoice(el.tax.value),
       };
       if (draft.craftItem && draft.cat === CATEGORY.CRAFT) {
         trade.recipe = draft.craftItem.recipe.map(([id, qty]) => [id, qty * draft.qty, priceOf(id) ?? null]);
@@ -462,7 +468,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   });
 
   el.date.value = todayIso();
-  el.tax.innerHTML = taxOptions(loadTaxPreference());
+  el.tax.innerHTML = newTradeTaxOptions();
 
   return {
     /** Re-render parts that depend on loaded data (catalog, remembered prices). */

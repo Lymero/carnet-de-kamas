@@ -185,6 +185,21 @@ test("toTsv exports the profit after the auction tax, and the tax column re-impo
   assert.equal(parseSheetPaste(tsv).rows[0].hdvTax, 2);
 });
 
+test("a price updated at the HDV exports and re-imports", () => {
+  const [draft] = parseSheetPaste(
+    [
+      "Date;Item;Investissement;Vente;Vendu ?;Prix de vente;Taxe HDV",
+      "2026-12-20;Cape;1000000;2000000;TRUE;1800000;2 % + prix modifié",
+    ].join("\n"),
+  ).rows;
+  assert.deepEqual([draft.hdvTax, draft.repriced], [2, true]);
+  const tsv = toTsv([{ ...draft, id: "a" }]);
+  const row = tsv.split("\n")[1].split("\t");
+  assert.equal(row[5], "724000", "Bénéfice: 1.8m - 1m - 2 % of 2m - 2 % of 1.8m");
+  assert.equal(row.at(-1), "2 % + prix modifié");
+  assert.deepEqual(parseSheetPaste(tsv).rows, [draft]);
+});
+
 test("the Taxe HDV column accepts a rate or a ticked box", () => {
   const rateOf = (cell) =>
     parseSheetPaste(["Date;Item;Investissement;Vente;Taxe HDV", `2026-08-20;Cape;1000;2000;${cell}`].join("\n")).rows[0]

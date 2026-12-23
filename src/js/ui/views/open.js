@@ -25,7 +25,7 @@ import { fmCost } from "../../domain/stats.js";
 import { normalize } from "../../domain/text.js";
 import { dateOrder, isOpen, lotSize, profit, splitSale } from "../../domain/trade.js";
 import { $, closest, esc, renderKeepingFocus, runAction, toast } from "../dom.js";
-import { taxOptions } from "../hdv-tax.js";
+import { TAX_HINT, taxFromChoice, taxOptions } from "../hdv-tax.js";
 import { categoryPill } from "../pills.js";
 import { nextSort, sortButton, sortRows } from "../sort.js";
 
@@ -49,7 +49,8 @@ export function createOpenView({ actions, openEditor, redo }) {
   /** @type {HTMLElement} */ let root;
   /** @type {import("../../state.js").AppState} */ let current;
   /** The open sale form: which trade, and what has been typed so far. */
-  let sale = /** @type {{id: string, price: string, date: string, tax: number, qty: string}|null} */ (null);
+  let sale =
+    /** @type {{id: string, price: string, date: string, tax: import("../hdv-tax.js").Tax, qty: string}|null} */ (null);
   /** Survives switching tabs. */
   let sort = { key: "date", dir: -1 };
 
@@ -94,7 +95,7 @@ export function createOpenView({ actions, openEditor, redo }) {
           }
           <div class="field"><label for="s-price">Vendu à</label><input type="text" id="s-price" class="kamas" value="${esc(sale.price)}"></div>
           <div class="field"><label for="s-date">Le</label><input type="date" id="s-date" value="${esc(sale.date)}"></div>
-          <div class="field"><label for="s-tax">Taxe HDV</label><select id="s-tax">${taxOptions(sale.tax)}</select></div>
+          <div class="field"><label for="s-tax">Taxe HDV</label><select id="s-tax" title="${esc(TAX_HINT)}">${taxOptions(sale.tax)}</select></div>
           <button class="btn primary" data-act="sell-ok">Confirmer</button>
           <button class="btn" data-act="sell-cancel">Annuler</button>
         </div>`
@@ -131,7 +132,7 @@ export function createOpenView({ actions, openEditor, redo }) {
           id: trade.id,
           price: formatKamas(trade.expected),
           date: todayIso(),
-          tax: trade.hdvTax,
+          tax: { hdvTax: trade.hdvTax, repriced: trade.repriced },
           qty: String(lotSize(trade)),
         };
         render();
@@ -148,7 +149,7 @@ export function createOpenView({ actions, openEditor, redo }) {
       case "sell-ok": {
         const price = evaluateKamas(sale?.price);
         const date = sale?.date || todayIso();
-        const tax = sale?.tax ?? trade.hdvTax;
+        const tax = sale?.tax ?? trade;
         const qty = Number(sale?.qty ?? lotSize(trade));
         runAction(button, async () => {
           const sold = await actions.sell(trade, price, date, tax, qty);
@@ -169,7 +170,7 @@ export function createOpenView({ actions, openEditor, redo }) {
     if (target.id === "s-qty") setQuantity(target.value);
     else if (target.id === "s-price") sale.price = target.value;
     else if (target.id === "s-date") sale.date = target.value;
-    else if (target.id === "s-tax") sale.tax = Number(target.value);
+    else if (target.id === "s-tax") sale.tax = taxFromChoice(target.value);
   }
 
   /**

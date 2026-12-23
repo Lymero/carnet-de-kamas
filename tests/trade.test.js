@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   addedAt,
   auctionTax,
+  priceChangeTax,
+  withTax,
   dateOrder,
   lotSize,
   markSold,
@@ -122,9 +124,29 @@ test("the auction tax is a percentage of the price, deducted from the profit", (
   const sold = markSold(listed, 4_000_000, "2026-08-25");
   assert.equal(auctionTax(sold), 80_000, "once sold, 2 % of the real price");
   assert.equal(profit(sold), 4_000_000 - 3_368_480 - 80_000);
-  assert.equal(auctionTax({ ...base, hdvTax: 1 }), 43_500, "1 % when the price was updated");
+  assert.equal(auctionTax({ ...base, hdvTax: 1 }), 43_500, "1 % when the price was updated before Dofus 3.8");
   assert.equal(auctionTax({ ...base, hdvTax: 0 }), 0, "no tax");
   assert.equal(auctionTax({ ...listed, expected: 1_234 }), 25, "rounded to whole kamas");
+});
+
+test("updating a price is taxed on the new price when lowered, on the increase when raised", () => {
+  assert.equal(priceChangeTax(2_000_000, 1_800_000), 36_000, "2 % of 1.8m");
+  assert.equal(priceChangeTax(2_000_000, 2_500_000), 10_000, "2 % of the 500k added");
+  assert.equal(priceChangeTax(2_000_000, 2_000_000), 0);
+});
+
+test("a repriced trade pays the listing tax, then the tax on the price change", () => {
+  const listed = { ...base, expected: 2_000_000, hdvTax: 2, repriced: true };
+  assert.equal(auctionTax(listed), 40_000, "not sold yet: only the listing");
+  assert.equal(auctionTax(markSold(listed, 1_800_000, "2026-12-20")), 40_000 + 36_000);
+  assert.equal(auctionTax(markSold(listed, 2_500_000, "2026-12-20")), 40_000 + 10_000);
+});
+
+test("repriced is kept only with the listing tax", () => {
+  assert.equal(normalizeTrade("a", { item: "x", hdvTax: 2, repriced: true }).repriced, true);
+  assert.ok(!("repriced" in normalizeTrade("a", { item: "x", hdvTax: 1, repriced: true })));
+  assert.ok(!("repriced" in normalizeTrade("a", { item: "x", hdvTax: 2, repriced: "yes" })));
+  assert.ok(!("repriced" in withTax({ ...base, repriced: true }, { hdvTax: 2 })));
 });
 
 test("trades recorded before the tax option have no tax; unknown rates are refused", () => {
