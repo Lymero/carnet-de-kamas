@@ -453,6 +453,15 @@ input.kamas {
 .recipe input[readonly] {
   background: transparent;
 }
+/* A bought item's price: one line, lined up with the FM total under it. */
+.recipe.buy {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 13px;
+}
+.recipe.buy input {
+  width: 110px;
+}
 /* Ingredients and FM fold away; their summary keeps the subtotal in view. */
 .recipe .fold summary {
   display: flex;

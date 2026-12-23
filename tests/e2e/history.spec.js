@@ -40,8 +40,8 @@ test("the filter button shows the filters and counts the ones in use", async ({ 
   await expect(page.locator("#h-filter-btn")).toHaveAccessibleName("Filtres (2 actifs)");
 
   // Each filter in use shows as a chip that removes it.
-  await expect(page.locator("#h-chips .filter-chip")).toHaveText(["Craft/FM", "En vente"]);
-  await page.getByRole("button", { name: "Retirer le filtre Craft/FM" }).click();
+  await expect(page.locator("#h-chips .filter-chip")).toHaveText(["Craft", "En vente"]);
+  await page.getByRole("button", { name: "Retirer le filtre Craft" }).click();
   await expect(page.locator("#h-chips .filter-chip")).toHaveText(["En vente"]);
   await expect(page.locator("#h-filter-btn")).toHaveAccessibleName("Filtres (1 actif)");
   await expect(rows(page)).toHaveCount(2);
@@ -176,7 +176,7 @@ test("export copies a sheet with the sale columns", async ({ page, context }) =>
     "Date de vente",
     "Taxe HDV",
   ]);
-  expect(first.split(TAB).slice(0, 5)).toEqual(["2026-01-10", "Kokulte", "Achat/revente", "500000", "700000"]);
+  expect(first.split(TAB).slice(0, 5)).toEqual(["2026-01-10", "Kokulte", "Achat", "500000", "700000"]);
 });
 
 test("export falls back to a copy dialog when the clipboard is blocked", async ({ page }) => {

@@ -45,7 +45,7 @@ including the running version's); older ones are deleted. The local server also 
 | --------------- | --------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
 | `date`          | `"YYYY-MM-DD"`                                | yes                | Day the item was crafted or bought.                                                    |
 | `item`          | string                                        | yes                | Item name, normally the French in-game name.                                           |
-| `cat`           | `"craft"` \| `"resale"`                       | yes                | _Craft/FM_ or _Achat/revente_.                                                         |
+| `cat`           | `"craft"` \| `"resale"`                       | yes                | _Craft_ or _Achat_ (bought, forged or not).                                            |
 | `cost`          | integer ≥ 0                                   | yes                | Kamas invested, including runes for FM.                                                |
 | `expected`      | integer ≥ 0                                   | yes                | Planned sale price.                                                                    |
 | `sold`          | boolean                                       | yes                | Sold or still listed.                                                                  |

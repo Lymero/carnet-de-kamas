@@ -10,7 +10,7 @@ import { todayIso } from "../domain/dates.js";
 import { evaluateKamas, formatCompact, formatKamas } from "../domain/kamas.js";
 import { parseSheetPaste, withoutDuplicates } from "../domain/sheet-io.js";
 import { plural } from "../domain/text.js";
-import { lotSize, withTax } from "../domain/trade.js";
+import { isCraft, lotSize, withTax } from "../domain/trade.js";
 import { closeOnClickOutside } from "./dismiss.js";
 import { $, esc, runAction, toast } from "./dom.js";
 import { TAX_HINT, taxFromChoice, taxOptions } from "./hdv-tax.js";
@@ -51,14 +51,17 @@ export function createDialogs(dialog, { state, actions }) {
   /** @param {Trade} trade */
   function openEditor(trade) {
     const { catalog } = state.get();
-    const recipe = trade.recipe?.length
-      ? `<div class="hint">Recette enregistrée : ${trade.recipe
-          .map(
-            ([id, qty, price]) =>
-              `${esc(qty)}× ${esc(catalog.ingredientName(id))}${price != null ? ` à ${formatCompact(price)}` : ""}`,
-          )
-          .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}` : ""}</div>`
-      : "";
+    const recipe =
+      isCraft(trade) && trade.recipe?.length
+        ? `<div class="hint">Recette enregistrée : ${trade.recipe
+            .map(
+              ([id, qty, price]) =>
+                `${esc(qty)}× ${esc(catalog.ingredientName(id))}${price != null ? ` à ${formatCompact(price)}` : ""}`,
+            )
+            .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}` : ""}</div>`
+        : trade.runes
+          ? `<div class="hint">dont FM ${formatCompact(trade.runes)}</div>`
+          : "";
     show(
       `
       <h2 id="dlg-title">${esc(trade.item)}</h2>
@@ -154,7 +157,7 @@ export function createDialogs(dialog, { state, actions }) {
       <p class="hint">Dans Google Sheets ou Excel, sélectionne tes lignes (en-tête compris si tu veux), copie-les, puis colle-les ici.
       Colonnes attendues : Date, Item, Catégorie, Investissement, Vente potentielle, Vendu ? et, si tu les as, Prix de vente et Date de vente.
       Une ligne n'est comptée vendue que si « Vendu ? » est coché. Les lignes déjà présentes (même date et même investissement) sont ignorées.</p>
-      <textarea id="i-text" aria-label="Lignes collées" placeholder="2026-08-20&#9;Cape d'Ogivol&#9;Craft/FM&#9;3,368,480.00&#9;4,350,000.00&#9;…&#9;TRUE"></textarea>
+      <textarea id="i-text" aria-label="Lignes collées" placeholder="2026-08-20&#9;Cape d'Ogivol&#9;Craft&#9;3,368,480.00&#9;4,350,000.00&#9;…&#9;TRUE"></textarea>
       <div class="hint" id="i-sum" aria-live="polite">Colle tes lignes pour voir l'aperçu.</div>
       <div class="actions"><button type="button" class="btn" id="i-cancel">Annuler</button><button type="button" class="btn primary" id="i-go" disabled>Importer</button></div>`);
 

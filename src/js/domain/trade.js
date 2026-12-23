@@ -19,7 +19,7 @@ import { isKamas } from "./kamas.js";
  * @property {string} id            Document id in the `trades` collection.
  * @property {string} date          ISO date the item was crafted or bought.
  * @property {string} item          Item name as the player typed or picked it.
- * @property {"craft"|"resale"} cat Craft/FM or Achat/revente.
+ * @property {"craft"|"resale"} cat Craft, or Achat: bought, for `cost` − `runes`.
  * @property {number} cost          Kamas invested (whole number, ≥ 0).
  * @property {number} expected      Price the player plans to sell at.
  * @property {boolean} sold         Whether the item has been sold.
@@ -31,7 +31,7 @@ import { isKamas } from "./kamas.js";
  * @property {true} [repriced]      The item was listed at `expected`, then its price was updated to
  *                                  the one it sold at, which is taxed too. Only with the listing tax.
  * @property {RecipeLine[]} [recipe] Ingredient breakdown, for crafts priced with the recipe helper.
- * @property {number} [runes]       Kamas spent on runes / forgemagie for this craft.
+ * @property {number} [runes]       Kamas spent on runes / forgemagie, part of `cost`.
  * @property {number} [qty]         Number of items in the lot (×10 crafts), when more than one.
  *                                  `cost`, `expected`, `runes` and `soldPrice` are for the whole lot.
  * @property {string} [source]      Where the row came from: "sheet" for imported rows.

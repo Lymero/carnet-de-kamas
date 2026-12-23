@@ -146,7 +146,7 @@ history toolbar is not rebuilt while one of its controls has focus.
   re-renders, `unmount()` removes listeners. The router mounts one view at a time.
 - `history.js` renders its toolbar once per mount and only re-renders the results, so the search
   box keeps focus while typing; the month list is refreshed when no toolbar control has focus.
-- `entry-form.js` keeps the in-progress draft (category, recipe unit prices, whether the cost
+- `entry-form.js` keeps the in-progress draft (category, purchase price, recipe unit prices, whether the cost
   follows the recipe) locally; it is not app state because nothing else needs it.
 - `dialogs.js` uses the native `<dialog>` (content is a `<form>`, so Enter saves; titled by
   `#dlg-title`): edit, import, and copy-by-hand when the clipboard is blocked. Deletion is a

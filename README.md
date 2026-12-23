@@ -70,7 +70,7 @@ price you first listed at and _Vendu à_ the new one. On top of the 2 % of the f
 it costs 2 % of the new price, and raising it costs 2 % of the increase only. Trades recorded with
 the 1 % rate from before Dofus 3.8 keep it, and those recorded before this option have no tax.
 
-**Price a craft.** Pick a craftable item with type _Craft / FM_ and enter unit prices in the
+**Price a craft.** Pick a craftable item with type _Craft_ and enter unit prices in the
 recipe box (_Recette_ starts folded, showing its subtotal). Editing the investment by hand
 stops the auto-fill; _Utiliser le coût calculé_ turns it back on. To craft several at once, set
 _Crafts_ **×** at the top of the recipe (e.g. 10): ingredient quantities, the investment and the
@@ -80,8 +80,12 @@ Forgemagie has its own _FM_ box under the recipe, its total in the header: type 
 the whole operation (it is not multiplied by **×**), or fill _Avant_ / _Après_: your kamas and the
 value of your runes before and after forging. What you spent, (kamas + runes before) − (kamas +
 runes after), shown as you type, becomes the FM cost. The investment is the ingredients plus FM.
-The FM cost recorded with each craft shows in _Historique_ (_dont FM_, part of _Investi_) and in
+The FM cost recorded with each trade shows in _Historique_ (_dont FM_, part of _Investi_) and in
 _Analyse_.
+
+**Price a bought item.** Type _Achat_ is for any item you did not craft, forged or not.
+It has a _Prix d'achat_ instead of a recipe, and the same _FM_ box: the investment is the two
+added up. Without FM, just type the investment.
 
 **Investment from chat screenshots.** Copy a screenshot of the game chat and paste it
 anywhere in the app (Ctrl+V), drop it on the form, or use _Captures_. The
