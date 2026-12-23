@@ -71,9 +71,6 @@ test.describe("auction-house tax", () => {
     await expect(page.locator("#f-preview")).not.toContainText("taxe");
     await expect(page.locator("#f-preview b")).toHaveText(/^960\s000 \(\+96\s%\)$/);
 
-    await page.selectOption("#f-tax", "1");
-    await expect(page.locator("#f-preview b")).toHaveText(/^980\s000 /);
-
     await page.selectOption("#f-tax", "0");
     await expect(page.locator("#f-preview b")).toHaveText(/^1\s000\s000 \(\+100\s%\)$/);
   });
@@ -95,18 +92,41 @@ test.describe("auction-house tax", () => {
     await expect(page.locator(".kpis")).toContainText("1,45 M");
   });
 
-  test("a sale can switch to 1 % when the price was updated at the HDV", async ({ page }) => {
+  test("a sale can add the tax on a price updated at the HDV", async ({ page }) => {
     await openApp(page, { catalog: false });
     await addTrade(page, { item: "Cape", cat: "resale", cost: "1m", expected: "2m", date: "2026-01-10", tax: 2 });
     await page.locator(".open-row").getByRole("button", { name: "Vendu" }).click();
     await page.fill("#s-price", "1.8m");
-    await page.selectOption("#s-tax", "1");
+    await page.selectOption("#s-tax", "2+");
     await page.getByRole("button", { name: "Confirmer" }).click();
-    // 1.8m - 1m - 1 % of 1.8m (18 000) = 782 000, +78,2 %
-    await expect(page.locator(".toast")).toContainText("Cape vendu : +78,2 %");
+    // 1.8m - 1m - 2 % of the 2m listed (40 000) - 2 % of the new 1.8m (36 000) = 724 000, +72,4 %
+    await expect(page.locator(".toast")).toContainText("Cape vendu : +72,4 %");
     await page.click('#tabs a[data-v="historique"]');
     await page.locator("#h-results tbody tr").first().click();
+    await expect(page.locator("#e-tax")).toHaveValue("2+");
+    await expect(page.locator("#e-tax option")).toHaveText(["2 %", "2 % + prix modifié", "Aucune"]);
+
+    // Raised instead: 2.5m - 1m - 40 000 - 2 % of the 500k added (10 000) = 1 450 000
+    await page.fill("#e-sp", "2.5m");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.locator("#h-results tbody tr").first().locator('td[title="1\u00a0450\u00a0000"]')).toHaveCount(1);
+  });
+
+  test("a trade taxed at the old 1 % keeps its rate and profit", async ({ page }) => {
+    await openApp(page, { catalog: false });
+    await page.getByRole("button", { name: "Importer" }).click();
+    await page.fill(
+      "#i-text",
+      "Date;Item;Investissement;Vente;Vendu ?;Taxe HDV\n2026-01-10;Cape;1000000;2000000;TRUE;1 %",
+    );
+    await page.click("#i-go");
+    await page.click('#tabs a[data-v="historique"]');
+    const row = page.locator("#h-results tbody tr").first();
+    await expect(row.locator('td[title="980\u00a0000"]')).toHaveCount(1);
+    await row.click();
     await expect(page.locator("#e-tax")).toHaveValue("1");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(row.locator('td[title="980\u00a0000"]')).toHaveCount(1);
   });
 
   test("the rate can be changed when editing a trade", async ({ page }) => {
@@ -125,9 +145,9 @@ test.describe("auction-house tax", () => {
 
   test("the form remembers the last rate chosen on this browser", async ({ page }) => {
     await openApp(page, { catalog: false });
-    await page.selectOption("#f-tax", "1");
+    await page.selectOption("#f-tax", "0");
     await page.reload();
     await openApp(page, { catalog: false });
-    await expect(page.locator("#f-tax")).toHaveValue("1");
+    await expect(page.locator("#f-tax")).toHaveValue("0");
   });
 });

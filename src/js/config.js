@@ -21,18 +21,18 @@ export const CATEGORY_LABEL = Object.freeze({
 export const SCHEMA_VERSION = 1;
 
 /**
- * Auction-house (HDV) tax, in percent of the price: paid when an item is put up for
- * sale, or the lower rate when its price is updated. Stored on each trade.
- * @type {Readonly<{LISTING: number, PRICE_UPDATE: number, NONE: number}>}
+ * Auction-house (HDV) tax, in percent of the price, paid when an item is put up for sale.
+ * Stored on each trade. OLD_PRICE_UPDATE is what a trade paid when its price was updated
+ * before Dofus 3.8: kept so that those trades keep their figures, never offered for new ones.
+ * @type {Readonly<{LISTING: number, OLD_PRICE_UPDATE: number, NONE: number}>}
  */
-export const HDV_TAX = Object.freeze({ LISTING: 2, PRICE_UPDATE: 1, NONE: 0 });
+export const HDV_TAX = Object.freeze({ LISTING: 2, OLD_PRICE_UPDATE: 1, NONE: 0 });
 
-/** Labels for each tax rate, in the order the choices are offered. */
-export const HDV_TAX_LABEL = Object.freeze({
-  [HDV_TAX.LISTING]: "2 %",
-  [HDV_TAX.PRICE_UPDATE]: "1 % (prix modifié)",
-  [HDV_TAX.NONE]: "Aucune",
-});
+/**
+ * Tax on updating a price at the HDV since Dofus 3.8, in percent: of the new price when it is
+ * lowered, of the increase only when it is raised. Paid on top of the listing tax.
+ */
+export const PRICE_CHANGE_TAX = 2;
 
 /** Most items one trade (a lot, such as ×10 crafts) may hold. */
 export const LOT_MAX = 9999;

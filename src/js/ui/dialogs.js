@@ -10,10 +10,10 @@ import { todayIso } from "../domain/dates.js";
 import { evaluateKamas, formatCompact, formatKamas } from "../domain/kamas.js";
 import { parseSheetPaste, withoutDuplicates } from "../domain/sheet-io.js";
 import { plural } from "../domain/text.js";
-import { lotSize } from "../domain/trade.js";
+import { lotSize, withTax } from "../domain/trade.js";
 import { closeOnClickOutside } from "./dismiss.js";
 import { $, esc, runAction, toast } from "./dom.js";
-import { taxOptions } from "./hdv-tax.js";
+import { TAX_HINT, taxFromChoice, taxOptions } from "./hdv-tax.js";
 
 /** @typedef {import("../domain/trade.js").Trade} Trade */
 
@@ -76,7 +76,7 @@ export function createDialogs(dialog, { state, actions }) {
       </div>
       <div class="row2">
         <div class="field"><label for="e-qty">Quantité</label><input type="text" inputmode="numeric" id="e-qty" class="num" value="${lotSize(trade)}"></div>
-        <div class="field"><label for="e-tax">Taxe HDV</label><select id="e-tax">${taxOptions(trade.hdvTax)}</select></div>
+        <div class="field"><label for="e-tax">Taxe HDV</label><select id="e-tax" title="${esc(TAX_HINT)}">${taxOptions(trade)}</select></div>
       </div>
       <label class="check" for="e-sold"><input type="checkbox" id="e-sold" ${trade.sold ? "checked" : ""}> Vendu</label>
       <div class="row2">
@@ -127,7 +127,7 @@ export function createDialogs(dialog, { state, actions }) {
         const qty = typedQty ? Number(typedQty) : 1;
         /** @type {Trade} */
         const edited = {
-          ...trade,
+          ...withTax(trade, taxFromChoice(input("#e-tax").value)),
           item: input("#e-item").value.trim(),
           date: input("#e-date").value,
           cat: input("#e-cat").value === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT,
@@ -138,7 +138,6 @@ export function createDialogs(dialog, { state, actions }) {
           soldPrice: sold ? (typedSale ? evaluateKamas(typedSale) : expected) : null,
           // An empty sale date is allowed: it means "unknown", as for imported rows.
           soldDate: sold ? input("#e-sd").value || null : null,
-          hdvTax: Number(input("#e-tax").value),
           qty,
         };
         // A lot of one is the default: not stored.

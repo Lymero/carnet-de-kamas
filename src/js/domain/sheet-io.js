@@ -10,7 +10,7 @@ import { CATEGORY, CATEGORY_LABEL, HDV_TAX } from "../config.js";
 import { parseLooseDate } from "./dates.js";
 import { parseKamas, ratioPercent } from "./kamas.js";
 import { normalize } from "./text.js";
-import { isCraft, profit, validateTrade } from "./trade.js";
+import { isCraft, profit, validateTrade, withTax } from "./trade.js";
 
 /** @typedef {import("./trade.js").Trade} Trade */
 /** @typedef {Omit<Trade, "id">} TradeDraft */
@@ -52,6 +52,9 @@ const HEADER_PATTERNS = Object.freeze({
 });
 
 const TRUTHY = /^(true|vrai|oui|yes|x|1|✓|✔|☑)$/i;
+
+/** Follows the rate in a "Taxe HDV" cell when the price was updated at the auction house. */
+const REPRICED_SUFFIX = " + prix modifié";
 
 /** Export header; the first eight columns match the original spreadsheet. */
 const EXPORT_HEADER = Object.freeze([
@@ -114,7 +117,7 @@ export function parseSheetPaste(text) {
     const sold = TRUTHY.test(cell("sold"));
     const typedSalePrice = parseKamas(cell("soldPrice"));
     /** @type {TradeDraft} */
-    const draft = {
+    const row = {
       date: parseLooseDate(cell("date")) ?? "",
       item: cell("item"),
       cat: /achat|revente|resale/i.test(cell("cat")) ? CATEGORY.RESALE : CATEGORY.CRAFT,
@@ -123,9 +126,10 @@ export function parseSheetPaste(text) {
       sold,
       soldPrice: sold ? (Number.isNaN(typedSalePrice) ? expected : typedSalePrice) : null,
       soldDate: sold ? parseLooseDate(cell("soldDate")) : null,
-      hdvTax: parseTaxRate(cell("hdvTax")),
+      hdvTax: HDV_TAX.NONE,
       source: "sheet",
     };
+    const draft = withTax(row, parseTax(cell("hdvTax")));
     if (validateTrade(draft).length) invalid += 1;
     else rows.push(draft);
   }
@@ -192,7 +196,7 @@ export function toTsv(trades) {
         t.sold ? "TRUE" : "FALSE",
         t.sold ? (t.soldPrice ?? t.expected) : "",
         t.soldDate ?? "",
-        `${t.hdvTax} %`,
+        `${t.hdvTax} %${t.repriced ? REPRICED_SUFFIX : ""}`,
       ];
     });
   return [EXPORT_HEADER, ...rows].map((r) => r.map(tsvCell).join("\t")).join("\n");
@@ -211,10 +215,11 @@ function tsvCell(value) {
  * Reads a "Taxe HDV" cell: a rate ("2 %", "1", "0 %"), or a ticked box ("TRUE",
  * "VRAI"…) meaning the usual listing tax. Anything else means no tax.
  * @param {string} text
- * @returns {number} percent
+ * @returns {Pick<Trade, "hdvTax"|"repriced">}
  */
-function parseTaxRate(text) {
+function parseTax(text) {
+  if (text === `${HDV_TAX.LISTING} %${REPRICED_SUFFIX}`) return { hdvTax: HDV_TAX.LISTING, repriced: true };
   const rate = text.match(/^([0-9]+)(?:[.,]0+)?\s*%?$/);
-  if (rate && Object.values(HDV_TAX).includes(Number(rate[1]))) return Number(rate[1]);
-  return TRUTHY.test(text) ? HDV_TAX.LISTING : HDV_TAX.NONE;
+  if (rate && Object.values(HDV_TAX).includes(Number(rate[1]))) return { hdvTax: Number(rate[1]) };
+  return { hdvTax: TRUTHY.test(text) ? HDV_TAX.LISTING : HDV_TAX.NONE };
 }
