@@ -83,8 +83,7 @@ test("remembered unit prices are saved and offered again", async ({ page }) => {
 
   // Emptying the field leaves that ingredient without a price: the remembered one stops counting.
   await openRecipeFolds(page);
-  await expect(page.locator("#r-tot")).not.toHaveText("0");
+  await expect(page.locator("#f-cost")).not.toHaveValue("");
   await page.locator(`#recipeBox input[data-ing="${ingredient}"]`).fill("");
-  await expect(page.locator("#r-tot")).toHaveText("0");
-  await expect(page.locator("#r-ing")).toHaveText("—");
+  await expect(page.locator("#f-cost")).toHaveValue("");
 });

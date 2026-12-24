@@ -316,6 +316,11 @@ header.top h1 {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+/* "×2" after an amount's label: it is for the whole lot. */
+.lot-tag {
+  color: var(--ink);
+  text-transform: none;
+}
 .row2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -451,14 +456,15 @@ input.kamas {
   font-weight: 600;
 }
 
-/* The recipe box, then the FM box and the computed cost under them. */
-#recipeBox:not(:empty) {
+/* The recipe box, then the computed cost when the cost typed is another. */
+#recipeBox {
   display: grid;
   gap: 8px;
 }
+#recipeBox:empty {
+  display: none;
+}
 .recipe-tot {
-  display: grid;
-  gap: 6px;
   padding: 0 10px;
 }
 .recipe {
@@ -491,15 +497,6 @@ input.kamas {
 }
 .recipe input[readonly] {
   background: transparent;
-}
-/* A bought item's price: one line, lined up with the FM total under it. */
-.recipe.buy {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  font-size: 13px;
-}
-.recipe.buy input {
-  width: 110px;
 }
 /* Ingredients and FM fold away; their summary keeps the subtotal in view. */
 .recipe .fold summary {
@@ -540,9 +537,6 @@ input.kamas {
   border-color: var(--line);
   background: var(--surface);
 }
-.recipe .fold summary .muted {
-  color: var(--muted);
-}
 .recipe .fold[open] summary {
   margin-bottom: 4px;
 }
@@ -557,17 +551,10 @@ input.kamas {
   text-align: right;
   padding-right: 8px;
 }
-.recipe #bal-used.neg {
+.recipe #f-balance.neg {
   margin-left: 6px;
   color: var(--bad);
   font-size: 12px;
-}
-.recipe .qty-row label {
-  color: var(--muted);
-}
-/* The screenshot buttons (ui/purchase-import.js) move here while a recipe is shown. */
-.recipe .slot:empty {
-  display: none;
 }
 .recipe .qty {
   display: inline-flex;
@@ -577,7 +564,7 @@ input.kamas {
   font-size: 13px;
 }
 .recipe .qty input {
-  width: 60px;
+  width: 48px;
   text-align: right;
   color: var(--ink);
 }

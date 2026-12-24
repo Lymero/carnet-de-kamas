@@ -66,19 +66,7 @@
                 <button type="button" data-v="resale" aria-pressed="false">Achat</button>
               </div>
             </div>
-            <div id="recipeBox"></div>
-            <div class="row2">
-              <div class="field">
-                <label for="f-cost">Investissement</label>
-                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
-              </div>
-              <div class="field">
-                <label for="f-exp">Vente prévue</label>
-                <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />
-              </div>
-              <span class="hint last-sale" id="f-last" hidden></span>
-            </div>
-            <!-- Reads chat screenshots offline (ui/purchase-import.js). -->
+            <!-- Reads chat screenshots offline (ui/purchase-import.js), for whichever amounts the type asks for. -->
             <div class="shots-bar">
               <button
                 type="button"
@@ -96,6 +84,71 @@
               <button type="button" class="chip" id="f-shots-check" title="Vérifier les lots lus" hidden></button>
               <span class="sr" id="f-shots-status" aria-live="polite"></span>
               <input type="file" id="f-shots-file" multiple hidden />
+            </div>
+            <div id="recipeBox"></div>
+            <!-- What the item cost, then FM: the investment is the two added up. -->
+            <div class="row2" id="f-amounts">
+              <div class="field">
+                <label for="f-cost"><span id="f-cost-name">Coût recette</span><span class="lot-tag"></span></label>
+                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
+              </div>
+              <div class="field">
+                <label for="f-exp">Vente prévue<span class="lot-tag"></span></label>
+                <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />
+              </div>
+              <span class="hint last-sale" id="f-last" hidden></span>
+            </div>
+            <div class="recipe">
+              <details class="fold" id="f-fm">
+                <summary>
+                  <span>FM <span id="f-balance" hidden></span></span>
+                  <input type="text" class="kamas sum" id="f-runes" placeholder="—" aria-label="Coût FM" />
+                </summary>
+                <table class="bal">
+                  <thead>
+                    <tr>
+                      <td></td>
+                      <th>Kamas</th>
+                      <th>Runes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Avant</td>
+                      <td class="r">
+                        <input type="text" class="kamas" data-bal="kb" placeholder="0" aria-label="Kamas avant" />
+                      </td>
+                      <td class="r">
+                        <input
+                          type="text"
+                          class="kamas"
+                          data-bal="rb"
+                          placeholder="0"
+                          aria-label="Valeur des runes avant"
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Après</td>
+                      <td class="r">
+                        <input type="text" class="kamas" data-bal="ka" placeholder="0" aria-label="Kamas après" />
+                      </td>
+                      <td class="r">
+                        <input
+                          type="text"
+                          class="kamas"
+                          data-bal="ra"
+                          placeholder="0"
+                          aria-label="Valeur des runes après"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </details>
+            </div>
+            <div class="recipe-tot" id="f-investment" hidden>
+              <div class="tot"><span>Investissement</span><span class="num"></span></div>
             </div>
             <div class="row2">
               <div class="field">

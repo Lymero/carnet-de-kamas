@@ -29,7 +29,7 @@ test("Refaire in Historique keeps the number of crafts, prices and FM cost, with
   const recipe = page.locator("#recipeBox");
   await recipe.locator("#f-qty").fill("3");
   await recipe.locator("input[data-ing]").first().fill("1000");
-  await recipe.locator("#f-runes").fill("200k");
+  await page.locator("#f-runes").fill("200k");
   const cost = await page.inputValue("#f-cost");
   await page.fill("#f-exp", "5m");
   await page.click("#f-submit");
@@ -41,11 +41,11 @@ test("Refaire in Historique keeps the number of crafts, prices and FM cost, with
 
   await expect(page.locator("#f-item")).toHaveValue("Cape d'Ogivol");
   await expect(recipe.locator("#f-qty")).toHaveValue("3");
-  await expect(recipe.locator("#f-runes")).toHaveValue(/^200\s000$/);
+  await expect(page.locator("#f-runes")).toHaveValue(/^200\s000$/);
   await expect(page.locator("#f-cost")).toHaveValue(cost);
   await expect(page.locator("#f-exp")).toHaveValue(/^5\s000\s000$/);
   // The investment still follows the recipe: no "use the computed cost" button.
-  await expect(page.locator("#r-use")).toHaveCount(0);
+  await expect(page.locator("#r-use")).toBeHidden();
 });
 
 test("a hand-typed investment is kept as typed", async ({ page }) => {

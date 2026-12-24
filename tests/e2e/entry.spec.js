@@ -14,24 +14,22 @@ test("autocomplete suggests catalog items and the recipe helper prices the craft
   await expect(page.locator("#f-item")).toHaveAttribute("aria-expanded", "false");
   const recipe = page.locator("#recipeBox");
   await expect(recipe).toBeVisible();
-  // The details start folded, with their subtotals in view.
+  // The details start folded.
   await expect(recipe.locator("details.fold[open]")).toHaveCount(0);
-  await expect(recipe.locator("#r-ing")).toHaveText("—");
   await openRecipeFolds(page);
 
-  // A unit price fills the investment while it follows the recipe.
+  // A unit price fills the cost while it follows the recipe.
   await recipe.locator("input[data-ing]").first().fill("1000");
   await expect(page.locator("#f-cost")).not.toHaveValue("");
-  await expect(recipe.locator("#r-ing")).not.toHaveText("—");
-  await expect(recipe.getByRole("button", { name: "Utiliser le coût calculé" })).toHaveCount(0);
+  await expect(recipe.getByRole("button", { name: "Utiliser le coût calculé" })).toBeHidden();
 
-  // Typing the investment by hand stops following; the button turns it back on.
+  // Typing the cost by hand stops following; the button turns it back on.
   await page.fill("#f-cost", "5m");
   await recipe.getByRole("button", { name: "Utiliser le coût calculé" }).click();
   await expect(page.locator("#f-cost")).not.toHaveValue("5m");
 });
 
-test("the number of crafts multiplies the recipe, the investment and the planned sale", async ({ page }) => {
+test("the number of crafts multiplies the recipe, its cost and the planned sale", async ({ page }) => {
   await openApp(page);
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
@@ -45,7 +43,7 @@ test("the number of crafts multiplies the recipe, the investment and the planned
 
   await recipe.locator("#f-qty").fill("10");
   await expect(firstQty).toHaveText(`${unitQty * 10}×`);
-  await expect(recipe.locator("#r-qty")).toHaveText(" · ×10");
+  await expect(page.locator("#f-amounts .lot-tag")).toHaveText([" ×10", " ×10"]);
   await expect(page.locator("#f-cost")).toHaveValue(
     new RegExp(`^${String(unitCost * 10).replace(/\B(?=(\d{3})+$)/g, "\\s")}$`),
   );
@@ -56,6 +54,15 @@ test("the number of crafts multiplies the recipe, the investment and the planned
   // Back to one craft divides everything again.
   await recipe.locator("#f-qty").fill("1");
   await expect(page.locator("#f-exp")).toHaveValue(/^50\s000$/);
+  await expect(page.locator("#f-amounts .lot-tag")).toHaveText(["", ""]);
+
+  // It sits in the recipe's header: seen while folded, and typed in without unfolding.
+  const fold = recipe.locator('details[data-fold="ing"]');
+  await page.locator("h2", { hasText: "Nouvelle opération" }).click();
+  await expect(fold).toHaveJSProperty("open", false);
+  await recipe.locator("#f-qty").click();
+  await expect(recipe.locator("#f-qty")).toBeFocused();
+  await expect(fold).toHaveJSProperty("open", false);
 });
 
 test("the preview shows expected profit and margin", async ({ page }) => {
@@ -84,7 +91,7 @@ test("invalid input is refused with a readable message", async ({ page }) => {
   await page.fill("#f-cost", "beaucoup");
   await page.fill("#f-exp", "700k");
   await page.click("#f-submit");
-  await expect(page.locator(".toast")).toContainText("Investissement illisible");
+  await expect(page.locator(".toast")).toContainText("Coût recette illisible");
   await expect(page.locator("#c-all")).toHaveText("0");
 });
 
@@ -93,17 +100,20 @@ test("the kamas and rune value before and after forging give the FM cost", async
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
   await openRecipeFolds(page);
-  const recipe = page.locator("#recipeBox");
+  const recipe = page.locator("#addForm");
+  const investment = page.locator("#f-investment");
+  await recipe.locator("[data-ing]").first().fill("500k");
+  await expect(investment).toBeHidden(); // no FM: it is the recipe's cost
   await recipe.locator("#f-runes").fill("1000");
-  await expect(page.locator("#f-cost")).toHaveValue(/^1\s000$/);
-  await expect(recipe.locator("#bal-used")).toHaveText("—");
+  await expect(investment).toContainText(/Investissement\s*501\s000/);
+  await expect(recipe.locator("#f-balance")).toHaveText("—");
 
   // 10m kamas + 3m of runes before, 8m + 2m after: 3m spent on FM, shown as typed.
   await recipe.locator('[data-bal="kb"]').fill("10m");
   await recipe.locator('[data-bal="rb"]').fill("3m");
   await recipe.locator('[data-bal="ka"]').fill("8m");
   await recipe.locator('[data-bal="ra"]').fill("2m");
-  await expect(recipe.locator("#bal-used")).toHaveText(/^3\s000\s000$/);
+  await expect(recipe.locator("#f-balance")).toHaveText(/^3\s000\s000$/);
   // The subtraction shows on hovering the cost.
   await expect(recipe.locator("#f-runes")).toHaveAttribute(
     "title",
@@ -112,31 +122,28 @@ test("the kamas and rune value before and after forging give the FM cost", async
   await expect(recipe.locator("#f-runes")).toHaveValue(/^3\s000\s000$/);
   await expect(recipe.locator("#f-runes")).toHaveJSProperty("readOnly", true);
   // The amount shows once: in the cost field, not again in the open fold's header or under the grid.
-  await expect(recipe.locator("#bal-used")).toBeHidden();
-  await expect(page.locator("#f-cost")).toHaveValue(/^3\s000\s000$/);
-  await page.fill("#f-exp", "4m");
+  await expect(recipe.locator("#f-balance")).toBeHidden();
+  // The recipe's cost stays as it is; the two add up to the investment.
+  await expect(page.locator("#f-cost")).toHaveValue(/^500\s000$/);
+  await expect(investment).toContainText(/3\s500\s000/);
+  await page.fill("#f-exp", "4.5m");
   await expect(page.locator("#f-preview b")).toHaveText(/^1\s000\s000 /);
-
-  // Ingredients still count on top of the FM cost.
-  await recipe.locator("[data-ing]").first().fill("500k");
-  await expect(page.locator("#f-cost")).toHaveValue(/^3\s500\s000$/);
-  await recipe.locator("[data-ing]").first().fill("");
 
   // The balance covers the whole operation: more crafts don't multiply it.
   await recipe.locator("#f-qty").fill("10");
-  await expect(page.locator("#f-cost")).toHaveValue(/^3\s000\s000$/);
+  await expect(investment).toContainText(/8\s000\s000/);
 
   // "After" higher than "before" is flagged and ignored; the cost typed counts, once.
   await recipe.locator('[data-bal="ka"]').fill("20m");
-  await expect(recipe.locator("#bal-used")).toHaveText("Après > Avant");
-  await expect(recipe.locator("#bal-used")).toBeVisible();
-  await expect(page.locator("#f-cost")).toHaveValue(/^1\s000$/);
+  await expect(recipe.locator("#f-balance")).toHaveText("Après > Avant");
+  await expect(recipe.locator("#f-balance")).toBeVisible();
+  await expect(investment).toContainText(/5\s001\s000/);
 
   // Clearing the "after" values goes back to the runes typed directly.
   await recipe.locator('[data-bal="ka"]').fill("");
   await recipe.locator('[data-bal="ra"]').fill("");
   await expect(recipe.locator("#f-runes")).toHaveJSProperty("readOnly", false);
-  await expect(page.locator("#f-cost")).toHaveValue(/^1\s000$/);
+  await expect(investment).toContainText(/5\s001\s000/);
 });
 
 test("the FM cost shows under the investment of an open craft", async ({ page }) => {
@@ -144,7 +151,7 @@ test("the FM cost shows under the investment of an open craft", async ({ page })
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
   await openRecipeFolds(page);
-  const recipe = page.locator("#recipeBox");
+  const recipe = page.locator("#addForm");
   await recipe.locator("[data-ing]").first().fill("500k");
   await recipe.locator('[data-bal="kb"]').fill("10m");
   await recipe.locator('[data-bal="ka"]').fill("7m");
@@ -161,11 +168,11 @@ test("the FM cost shows in the history and in the analysis", async ({ page }) =>
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
   await openRecipeFolds(page);
-  const recipe = page.locator("#recipeBox");
+  const recipe = page.locator("#addForm");
   await recipe.locator("[data-ing]").first().fill("500k");
   await recipe.locator('[data-bal="kb"]').fill("10m");
   await recipe.locator('[data-bal="ka"]').fill("7m");
-  await expect(page.locator("#f-cost")).toHaveValue(/^3\s500\s000$/);
+  await expect(page.locator("#f-investment")).toContainText(/3\s500\s000/);
   await page.fill("#f-exp", "5m");
   await page.check("#f-sold");
   await page.click("#f-submit");
@@ -207,8 +214,8 @@ test("« Vider » empties the form", async ({ page }) => {
 test("a click outside an open fold closes it; typed FM cost is written with separators", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  await page.locator("#recipeBox summary", { hasText: "FM" }).click();
-  const fm = page.locator('#recipeBox details[data-fold="fm"]');
+  await page.locator("#f-fm summary").click();
+  const fm = page.locator("#f-fm");
   await expect(fm).toHaveJSProperty("open", true);
   await page.fill("#f-runes", "100000");
   // A click inside keeps it open.
@@ -217,20 +224,20 @@ test("a click outside an open fold closes it; typed FM cost is written with sepa
   await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
   await page.locator("h2", { hasText: "Nouvelle opération" }).click();
   await expect(fm).toHaveJSProperty("open", false);
-  await expect(page.locator("#f-cost")).toHaveValue(/^100\s000$/);
 });
 
 test("the FM total sits in its header, typed in there without folding or unfolding", async ({ page }) => {
   await openApp(page);
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  const fm = page.locator('#recipeBox details[data-fold="fm"]');
+  const fm = page.locator("#f-fm");
   await page.locator("#f-runes").click();
   await page.keyboard.type("1 500 000");
   await expect(fm).toHaveJSProperty("open", false);
-  await expect(page.locator("#f-cost")).toHaveValue(/^1\s500\s000$/);
+  await page.fill("#f-cost", "500k");
+  await expect(page.locator("#f-investment")).toContainText(/2\s000\s000/);
   // Open, the header still shows it; before / after then fill it.
-  await page.locator("#recipeBox summary", { hasText: "FM" }).click();
+  await page.locator("#f-fm summary").click();
   await expect(fm).toHaveJSProperty("open", true);
   await page.locator('[data-bal="kb"]').fill("10m");
   await page.locator('[data-bal="ka"]').fill("9m");
@@ -274,7 +281,7 @@ test("picking an item traded before fills the amounts from last time and shows i
   await expect(page.locator("#f-cost")).toHaveValue("");
 });
 
-test("picking a craft made before brings back its number of crafts and investment", async ({ page }) => {
+test("picking a craft made before brings back its number of crafts and cost", async ({ page }) => {
   await openApp(page);
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
@@ -288,11 +295,24 @@ test("picking a craft made before brings back its number of crafts and investmen
   await expect(page.locator(".toast")).toContainText("Cape d'Ogivol ajouté");
 
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  await expect(recipe.locator("#r-qty")).toHaveText(" · ×10");
+  await expect(recipe.locator("#f-qty")).toHaveValue("10");
   await expect(page.locator("#f-cost")).toHaveValue(cost);
   await expect(page.locator("#f-exp")).toHaveValue(/^5\s000\s000$/);
-  // The investment is last time's: the computed cost is one click away.
-  await expect(recipe.getByRole("button", { name: "Utiliser le coût calculé" })).toBeVisible();
+  // Same prices, same cost: nothing to choose, and the cost follows the recipe.
+  const useComputed = recipe.getByRole("button", { name: "Utiliser le coût calculé" });
+  await expect(useComputed).toBeHidden();
+  await openRecipeFolds(page);
+  await recipe.locator("input[data-ing]").first().fill("2000");
+  await expect(page.locator("#f-cost")).not.toHaveValue(cost);
+
+  // Once prices have changed, the cost is last time's and the computed cost one click away.
+  await page.fill("#f-exp", "5m");
+  await page.fill("#f-cost", "1m");
+  await page.click("#f-submit");
+  await expect(page.locator("#f-item")).toHaveValue("");
+  await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+  await expect(page.locator("#f-cost")).toHaveValue(/^1\s000\s000$/);
+  await expect(useComputed).toBeVisible();
   await expect(page.locator("#f-last")).toBeHidden();
 });
 
@@ -339,4 +359,38 @@ test("Ajouter stays in view with a long recipe, and every field can be reached",
   });
   expect(covered, "the footer covers the focused field").toBe(false);
   await expect(page.locator("#f-submit")).toBeInViewport({ ratio: 1 });
+});
+
+test("a price remembered from an earlier craft fills the cost of the next item at once", async ({ page }) => {
+  await openApp(page);
+  await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+  await openRecipeFolds(page);
+  await page.locator("#recipeBox input[data-ing]").first().fill("1000");
+  const cost = await page.inputValue("#f-cost");
+  // Another item: its own cost, and nothing left of the one before.
+  await page.fill("#f-item", "Objet hors catalogue");
+  await expect(page.locator("#recipeBox")).toBeHidden();
+  await expect(page.locator("#f-cost")).toHaveValue("");
+  await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+  await openRecipeFolds(page);
+  await page.locator("#recipeBox input[data-ing]").first().fill("1000");
+  await page.fill("#f-exp", "5m");
+  await page.click("#f-submit");
+  await expect(page.locator("#f-item")).toHaveValue("");
+  await page.fill("#f-item", "Cape d'Ogivol");
+  await expect(page.locator("#f-cost")).toHaveValue(cost);
+});
+
+test("a craft outside the catalog can have FM too", async ({ page }) => {
+  await openApp(page, { catalog: false });
+  await page.fill("#f-item", "Objet hors catalogue");
+  await page.fill("#f-cost", "1m");
+  await page.fill("#f-runes", "200k");
+  await page.fill("#f-exp", "2m");
+  await page.click("#f-submit");
+  await expect(page.locator(".open-row")).toContainText(/dont FM 200\s?k/);
+  await page.locator(".open-row").getByRole("button", { name: "Refaire" }).click();
+  await expect(page.locator("#f-cost")).toHaveValue(/^1\s000\s000$/);
+  await expect(page.locator("#f-runes")).toHaveValue(/^200\s000$/);
+  await expect(page.locator("#f-investment")).toContainText(/1\s200\s000/);
 });

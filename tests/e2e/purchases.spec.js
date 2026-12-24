@@ -166,8 +166,8 @@ test("refuses files that are not images; adding the trade forgets the screenshot
 test("with a craft's recipe shown, the lots bought fill its unit prices", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "Clef de l'Œil de Vortex", "Clef de l'Œil de Vortex");
-  // The buttons move into the recipe box.
-  await expect(page.locator("#recipeBox #f-shots")).toBeVisible();
+  const top = async () => (await page.locator("#f-shots").boundingBox())?.y;
+  const before = await top();
   await paste(page, "chat-purchases.png");
   await expect(page.locator(".toast")).toContainText("Recette : 5 prix remplis", { timeout: 60_000 });
 
@@ -178,14 +178,15 @@ test("with a craft's recipe shown, the lots bought fill its unit prices", async 
   await expect(field("Œil de Harpille")).toHaveValue(formatted(unit(19, 21, 20)));
   await expect(field("Boucle des Égarés")).toHaveValue(formatted(unit(41, 42, 10)));
   await expect(field("Poisskaille")).toHaveValue("");
-  // The investment follows the recipe's computed cost.
+  // The cost follows the recipe.
   expect(await cost(page)).toBe(kamas(await page.locator("#r-tot").textContent()));
   await expect(page.locator("#f-shots-check")).toHaveText("Vérifier (42)");
 
-  // Achat: no recipe, the buttons go back under the investment, which gets the total.
+  // Achat: no recipe, so the purchase price gets the total. The button has not moved.
   await page.click('#f-cat button[data-v="resale"]');
-  await expect(page.locator("#recipeBox #f-shots")).toHaveCount(0);
-  await expect(page.locator("#f-shots")).toBeVisible();
+  await expect(page.locator(".toast")).toContainText("Prix d'achat : ");
+  await expect(page.locator("#f-cost")).not.toHaveValue("");
+  expect(await top()).toBe(before);
   const truthTotal = TRUTH.reduce((a, b) => a + b, 0);
   await expect.poll(async () => Math.abs((await cost(page)) - truthTotal)).toBeLessThan(1000);
 });

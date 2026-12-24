@@ -79,7 +79,7 @@ export async function pickCatalogItem(page, query, expectedName) {
 export async function openRecipeFolds(page) {
   // Opened directly: clicking one summary would close the other (a click outside it).
   await page
-    .locator("#recipeBox details.fold")
+    .locator("#addForm details.fold")
     .evaluateAll((folds) => folds.forEach((d) => /** @type {HTMLDetailsElement} */ (d.open = true)));
 }
 
