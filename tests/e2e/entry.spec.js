@@ -233,7 +233,7 @@ test("FM takes no room until asked for, then adds up to the investment", async (
   await expect(page.locator("#f-runes")).toBeHidden();
   await expect(page.locator("#f-investment")).toBeHidden(); // it is the recipe's cost
 
-  await page.getByRole("button", { name: "+ FM" }).click();
+  await page.getByRole("button", { name: "Ajouter une FM" }).click();
   await expect(page.locator("#f-runes")).toBeFocused();
   await page.keyboard.type("1 500 000");
   await expect(page.locator("#f-investment")).toContainText(/2\s000\s000/);

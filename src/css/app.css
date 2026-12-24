@@ -486,8 +486,19 @@ input.kamas {
   align-items: center;
   gap: 10px;
 }
-.sum-line label {
+.sum-line label,
+#f-no-fm span {
   font-weight: 500;
+}
+/* Where the FM amount goes once added, and as tall; gold, not to pass for an amount field. */
+#f-fm-add {
+  padding: 8px 10px;
+  border-color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 85%, var(--ink));
+  font-weight: 600;
+}
+#f-fm-add:hover {
+  background: var(--accent-soft);
 }
 .sum-line input {
   font-weight: 600;
@@ -529,18 +540,6 @@ input.kamas {
   margin-left: 4px;
   color: var(--bad);
   font-size: 12px;
-}
-.link {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: color-mix(in srgb, var(--accent) 85%, var(--ink));
-  font-size: 13px;
-  cursor: pointer;
-}
-.link:hover {
-  text-decoration: underline;
 }
 .fold summary {
   width: fit-content;

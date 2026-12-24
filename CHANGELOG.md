@@ -16,7 +16,7 @@
 - **New _Nouvelle opération_ form**: the amounts read as one sum, top to bottom in a single column.
   _Recette_ (a craft) or _Prix d'achat_ (a bought item), then _FM_, make the _Investissement_, and the
   planned sale comes under it. FM is often not needed, so its line and the total only show once
-  you click _+ FM_. A craft outside the catalog can have FM too.
+  you click _+ Ajouter_ next to _FM_. A craft outside the catalog can have FM too.
 - **_Quantité_ sits next to the item**, and _Captures_ at the top of the form, for both types.
 - **The ingredients say how many still have no price**, while they are folded.
 - **The cost of a craft is filled as soon as you pick the item**, from the ingredient prices

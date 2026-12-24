@@ -54,6 +54,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     costName: $("#f-cost-name", form),
     fm: $("#f-fm", form),
     fmFold: /** @type {HTMLDetailsElement} */ ($("#f-fm details", form)),
+    noFm: $("#f-no-fm", form),
     addFm: $("#f-fm-add", form),
     lot: $("#f-lot", form),
     qty: /** @type {HTMLInputElement} */ ($("#f-qty", form)),
@@ -85,7 +86,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
      */
     unitPrices: {},
     runes: 0,
-    /** "+ FM" was clicked: its line shows, even empty. */
+    /** FM was added: its field shows, even empty. */
     withFm: false,
     /**
      * Kamas and rune value held before and after forging (kb, rb, ka, ra). When a "before" and an
@@ -310,7 +311,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       <summary>${plural(item.recipe.length, "ingrédient")}<span id="r-missing"></span></summary>
       <table><tbody>${rows}</tbody></table>
     </details>
-    <button type="button" class="link" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
+    <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
     syncComputed();
     form.dispatchEvent(new Event("recipechange"));
   }
@@ -373,7 +374,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     const total = investment();
     const withFm = draft.withFm || runesTotal() > 0 || Object.keys(draft.balance).length > 0;
     el.fm.hidden = el.investment.hidden = !withFm;
-    el.addFm.hidden = withFm;
+    el.noFm.hidden = withFm;
     $(".num", el.investment).textContent = Number.isNaN(total) ? "—" : formatKamas(total);
     const missing = $("#r-missing", el.recipe);
     if (missing) {
