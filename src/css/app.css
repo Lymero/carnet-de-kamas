@@ -354,6 +354,13 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+/* One height for all: left to itself, the browser makes a date taller than a list or an amount. */
+input[type="text"],
+input[type="date"],
+select {
+  height: 40px;
+  line-height: 22px;
+}
 /* A field refused on saving (ui/dom.js), until it is typed in again. */
 [aria-invalid="true"],
 .sum input[aria-invalid="true"] {
@@ -638,6 +645,8 @@ input.kamas {
   padding-left: 8px;
 }
 .fold input[type="text"] {
+  height: auto;
+  line-height: 1.45;
   padding: 4px 10px;
 }
 .bal td:first-child {
@@ -1138,9 +1147,6 @@ table.grid tfoot tr.planned td {
   align-self: start;
   z-index: 1;
 }
-.forge .day input {
-  height: 40px;
-}
 .forge .sell-foot {
   grid-column: 1 / -1;
 }
@@ -1341,6 +1347,8 @@ table.grid.lots td {
   padding: 3px 4px;
 }
 table.grid.lots input[type="text"] {
+  height: auto;
+  line-height: 1.45;
   padding: 4px 6px;
   min-width: 0;
 }

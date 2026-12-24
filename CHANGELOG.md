@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.7.0 (2026-12-24)
 
 ### Added
 
@@ -8,6 +8,11 @@
   adds one, with its own date and its own cost or before / after calculation. The item's FM,
   investment and profit follow. FM already recorded counts as the first session, and existing trades
   keep their figures.
+
+### Fixed
+
+- **Fields side by side have the same height**: the date boxes were slightly taller than the lists and
+  the amounts next to them, in every form.
 
 ## 3.6.0 (2026-12-24)
 

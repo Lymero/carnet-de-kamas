@@ -173,3 +173,22 @@ test("a refused sale date is marked and focused until corrected", async ({ page 
   await page.fill("#s-date", "2026-01-20");
   await expect(page.locator("#s-date")).not.toHaveAttribute("aria-invalid", "true");
 });
+
+test("fields side by side have the same height, whatever their type", async ({ page }) => {
+  /** The heights of the text, date and list fields visible in `form`. */
+  const heights = (/** @type {string} */ form) =>
+    page
+      .locator(form)
+      .locator('input[type="text"]:visible, input[type="date"]:visible, select:visible')
+      .evaluateAll((fields) => [...new Set(fields.map((field) => field.getBoundingClientRect().height))]);
+  const row = page.locator(".open-row", { hasText: "Kokulte" });
+  expect(await heights("#addForm")).toEqual([40]);
+
+  await row.getByRole("button", { name: "Vendu" }).click();
+  expect(await heights(".sell")).toEqual([40]);
+
+  await row.getByRole("button", { name: "Annuler" }).click();
+  await row.locator(".it b").click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  expect(await heights("dialog[open]")).toEqual([40]);
+});
