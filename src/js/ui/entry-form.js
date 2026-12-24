@@ -52,6 +52,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     recipe: $("#recipeBox", form),
     cost: /** @type {HTMLInputElement} */ ($("#f-cost", form)),
     costName: $("#f-cost-name", form),
+    missing: $("#f-missing", form),
     fm: $("#f-fm", form),
     fmFold: /** @type {HTMLDetailsElement} */ ($("#f-fm details", form)),
     lot: $("#f-lot", form),
@@ -171,7 +172,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     draft.cat = cat;
     $$("button", el.cat).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cat)));
     el.costName.textContent = costName();
-    el.cost.setAttribute("aria-label", costName());
     if (buying() && !wasBuying) {
       if (!typed) el.cost.value = draft.bought;
     } else if (wasBuying && crafting() && draft.craftItem) {
@@ -302,11 +302,13 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       })
       .join("");
     el.recipe.innerHTML = `<details class="fold" data-fold="ing"${draft.open ? " open" : ""}>
-      <summary>
-        <span class="fold-name">Recette<span class="lot-tag"></span></span>
-        <small>${plural(item.recipe.length, "ingrédient")}<span id="r-missing"></span></small>
+      <summary title="Prix des ingrédients" aria-label="Prix des ingrédients">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
       </summary>
-      <table><tbody>${rows}</tbody></table>
+      <table>
+        <thead><tr><td colspan="2">${plural(item.recipe.length, "ingrédient")}</td><th>Prix à l'unité</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
     </details>
     <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
     syncLot();
@@ -375,11 +377,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     const total = investment();
     $(".num", el.investment).textContent = Number.isNaN(total) ? "—" : formatKamas(total);
     el.runes.classList.toggle("none", !runesTotal());
-    const missing = $("#r-missing", el.recipe);
-    if (missing) {
-      const n = recipeCost(draft.craftItem?.recipe ?? [], priceOf).missing;
-      missing.textContent = n ? ` · ${n} sans prix` : "";
-    }
+    const missing = crafting() && draft.craftItem ? recipeCost(draft.craftItem.recipe, priceOf).missing : 0;
+    el.missing.textContent = missing ? `${missing} sans prix` : "";
     const use = $("#r-use", el.recipe);
     if (use) {
       const computed = ingredientsTotal();

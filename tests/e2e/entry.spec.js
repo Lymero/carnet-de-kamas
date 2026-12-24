@@ -256,14 +256,14 @@ test("FM is 0 until typed, and adds up to the investment", async ({ page }) => {
   await expect(fm).toHaveValue("0");
 });
 
-test("Recette opens its ingredients, and its amount beside it can still be typed", async ({ page }) => {
+test("the button in the Recette field opens its ingredients, and the amount can still be typed", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
   const fold = page.locator('details[data-fold="ing"]');
-  await fold.getByText("Recette").click();
+  await fold.locator("summary").click();
   await expect(fold).toHaveJSProperty("open", true);
   await expect(page.locator("[data-ing]").first()).toBeVisible();
-  await fold.getByText("Recette").click();
+  await fold.locator("summary").click();
   await expect(fold).toHaveJSProperty("open", false);
   await page.locator("#f-cost").click();
   await expect(page.locator("#f-cost")).toBeFocused();
@@ -278,12 +278,12 @@ test("Recette opens its ingredients, and its amount beside it can still be typed
 test("the ingredients say how many have no price yet", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  const summary = page.locator('details[data-fold="ing"] summary small');
+  const missing = page.locator("#f-missing");
   const rows = await page.locator("[data-ing]").count();
-  await expect(summary).toHaveText(`${rows} ingrédients · ${rows} sans prix`);
+  await expect(missing).toHaveText(`${rows} sans prix`);
   await openRecipeFolds(page);
   for (const input of await page.locator("[data-ing]").all()) await input.fill("100");
-  await expect(summary).toHaveText(`${rows} ingrédients`);
+  await expect(missing).toHaveText("");
 });
 
 test("picking an item traded before fills the amounts from last time and shows its last sale", async ({ page }) => {

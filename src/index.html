@@ -92,16 +92,21 @@
             <!-- One sum, read from top to bottom: what the item cost, FM (often 0), then its sale. -->
             <div class="sum">
               <div class="sum-line">
-                <label for="f-cost"><span id="f-cost-name">Recette</span></label>
-                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" aria-label="Recette" />
+                <label for="f-cost"
+                  ><span id="f-cost-name">Recette</span><span class="lot-tag"></span><small id="f-missing"></small
+                ></label>
+                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
                 <div id="recipeBox"></div>
               </div>
               <div class="sum-line" id="f-fm">
-                <input type="text" class="kamas none" id="f-runes" value="0" aria-label="Coût FM" />
+                <label for="f-runes">FM<small id="f-balance" hidden></small></label>
+                <input type="text" class="kamas none" id="f-runes" value="0" />
                 <details class="fold">
-                  <summary>
-                    <span class="fold-name">FM</span>
-                    <small>Calcul avant / après <span id="f-balance" hidden></span></small>
+                  <summary title="Calcul avant / après" aria-label="Calcul avant / après">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="5" y="3" width="14" height="18" rx="2" />
+                      <path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01" />
+                    </svg>
                   </summary>
                   <table class="bal">
                     <thead>
@@ -150,8 +155,8 @@
               <div class="sum-line sale">
                 <label for="f-exp">Vente prévue<span class="lot-tag"></span></label>
                 <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />
+                <span class="hint" id="f-last" hidden></span>
               </div>
-              <span class="hint last-sale" id="f-last" hidden></span>
             </div>
             <div class="row2">
               <div class="field">
