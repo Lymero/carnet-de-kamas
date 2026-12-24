@@ -300,8 +300,13 @@ header.top h1 {
 .form-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+}
+.form-head h2 {
+  margin-right: auto;
+}
+.form-head .chip {
+  height: 30px;
 }
 .field {
   display: grid;
@@ -316,21 +321,28 @@ header.top h1 {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-/* "×2" after an amount's label: it is for the whole lot. */
-.lot-tag {
-  color: var(--ink);
-  text-transform: none;
+/* The number of crafts sits next to the item, as in "Cape d'Ogivol, 2". */
+.item-row {
+  display: flex;
+  gap: 10px;
+}
+.item-row .field {
+  flex: 1;
+  min-width: 0;
+}
+.item-row #f-lot {
+  flex: 0 0 72px;
+}
+#f-lot[hidden] {
+  display: none;
+}
+#f-lot input {
+  text-align: center;
 }
 .row2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-/* The last sale of the item picked, on its own line under both amounts, so the inputs stay level. */
-.row2 .last-sale {
-  grid-column: 1 / -1;
-  margin-top: -6px;
-  text-align: right;
 }
 input[type="text"],
 input[type="date"],
@@ -344,7 +356,7 @@ textarea {
 }
 /* A field refused on saving (ui/dom.js), until it is typed in again. */
 [aria-invalid="true"],
-.recipe input[aria-invalid="true"] {
+.sum input[aria-invalid="true"] {
   border-color: var(--bad);
   outline: 1px solid var(--bad);
   outline-offset: 0;
@@ -456,122 +468,133 @@ input.kamas {
   font-weight: 600;
 }
 
-/* The recipe box, then the computed cost when the cost typed is another. */
-#recipeBox {
+/* The amounts as one sum: labels on the left, every amount in the same column on the right.
+   What opens under a line (ingredients, FM before / after) stays inside the sum. */
+.sum {
   display: grid;
   gap: 8px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius);
 }
-#recipeBox:empty {
-  display: none;
-}
-.recipe-tot {
-  padding: 0 10px;
-}
-.recipe {
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  padding: 10px;
-  display: grid;
-  gap: 8px;
-}
-.recipe table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.recipe td {
-  padding: 3px 2px;
-}
-.recipe td.q {
-  color: var(--muted);
-  width: 36px;
-  text-align: right;
-  padding-right: 6px;
-}
-.recipe input {
-  padding: 4px 6px;
-  width: 92px;
-}
-.recipe td.r {
-  text-align: right;
-}
-.recipe input[readonly] {
-  background: transparent;
-}
-/* Ingredients and FM fold away; their summary keeps the subtotal in view. */
-.recipe .fold summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  font-size: 13px;
-  padding: 2px 0;
-  list-style: none;
-}
-.recipe .fold summary::-webkit-details-marker {
-  display: none;
-}
-.recipe .fold summary > span:first-child::before {
-  content: "▸";
-  display: inline-block;
-  width: 14px;
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-.recipe .fold[open] summary > span:first-child::before {
-  transform: rotate(90deg);
-}
-/* The FM total sits in the header like the recipe's, typed in directly unless before / after
-   give it: it reads as text until hovered or focused. */
-.recipe .fold summary input.sum {
-  width: 110px;
-  padding: 0 4px;
-  border-color: transparent;
-  background: transparent;
-  font-size: 13px;
-  text-align: right;
-}
-.recipe .fold summary input.sum:hover:not([readonly]),
-.recipe .fold summary input.sum:focus {
-  border-color: var(--line);
+.sum input[type="text"] {
   background: var(--surface);
 }
-.recipe .fold[open] summary {
-  margin-bottom: 4px;
+.sum-line {
+  display: grid;
+  grid-template-columns: 1fr 148px;
+  align-items: center;
+  gap: 10px;
 }
-/* FM: one grid, kamas and runes before and after, and the cost they give (or typed). */
-.recipe .bal th,
-.recipe .bal td:first-child {
-  color: var(--muted);
-  font-size: 12px;
+.sum-line label {
   font-weight: 500;
 }
-.recipe .bal th {
-  text-align: right;
-  padding-right: 8px;
+.sum-line input {
+  font-weight: 600;
 }
-.recipe #f-balance.neg {
-  margin-left: 6px;
+.sum-line input::placeholder {
+  font-weight: 400;
+}
+.sum-line.total,
+.sum-line.sale {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.sum-line.total {
+  font-weight: 600;
+}
+/* Level with the amounts typed above. */
+.sum-line.total .num {
+  padding-right: 11px;
+  text-align: right;
+}
+.sum .last-sale {
+  text-align: right;
+}
+/* "×2" after an amount's label: it is for the whole lot. */
+.lot-tag {
+  color: var(--muted);
+}
+#recipeBox,
+#f-fm {
+  display: grid;
+  gap: 8px;
+}
+#recipeBox:empty,
+#f-fm[hidden],
+.sum-line[hidden] {
+  display: none;
+}
+#f-balance.neg {
+  margin-left: 4px;
   color: var(--bad);
   font-size: 12px;
 }
-.recipe .qty {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--accent) 85%, var(--ink));
+  font-size: 13px;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.fold summary {
+  width: fit-content;
   color: var(--muted);
   font-size: 13px;
+  cursor: pointer;
+  list-style: none;
 }
-.recipe .qty input {
-  width: 48px;
-  text-align: right;
+.fold summary:hover {
   color: var(--ink);
 }
-.recipe-tot .tot {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 600;
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 14px;
+  transform-origin: 4px 52%;
+  transition: transform 0.15s;
+}
+.fold[open] summary::before {
+  transform: rotate(90deg);
+}
+.fold table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.fold td {
+  padding: 3px 0;
+}
+.fold td.q {
+  width: 34px;
+  padding-right: 8px;
+  color: var(--muted);
+  text-align: right;
+}
+.fold td.r {
+  width: 100px;
+  padding-left: 8px;
+}
+.fold input[type="text"] {
+  padding: 4px 10px;
+}
+.bal th,
+.bal td:first-child {
+  color: var(--muted);
+  font-weight: 500;
+}
+.bal th {
+  padding-right: 11px;
+  text-align: right;
 }
 
 .tabs {
@@ -1129,11 +1152,6 @@ table.grid.lots [data-remove] {
 table.grid.lots [data-remove]:hover {
   color: var(--bad);
 }
-.shots-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1170,6 +1188,10 @@ table.grid.lots [data-remove]:hover {
   background: var(--accent-soft);
   border-color: transparent;
   color: var(--ink);
+}
+/* Makes room for "Vérifier (N)" next to it: the icon is enough then. */
+#f-shots:not(:disabled):has(+ #f-shots-check:not([hidden])) span {
+  display: none;
 }
 #f-shots-check.warn {
   background: var(--bad-soft);

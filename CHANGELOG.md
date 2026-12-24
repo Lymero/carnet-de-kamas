@@ -13,12 +13,12 @@
 
 ### Changed
 
-- **Simpler _Nouvelle opération_ form**: you type _Coût recette_ (a craft) or _Prix d'achat_ (a bought
-  item), then _FM_ if there is any, and _Investissement_ shows their sum. Without FM there is a
-  single amount to read. Both types keep the same fields in the same places, _Captures_ included,
-  and a craft outside the catalog can have FM too.
-- **The number of crafts is in the header of the recipe**, in view while it is folded, and "×10" next
-  to the amounts says they are for the whole lot.
+- **New _Nouvelle opération_ form**: the amounts read as one sum, top to bottom in a single column.
+  _Recette_ (a craft) or _Prix d'achat_ (a bought item), then _FM_, make the _Investissement_, and the
+  planned sale comes under it. FM is often not needed, so its line and the total only show once
+  you click _+ FM_. A craft outside the catalog can have FM too.
+- **_Quantité_ sits next to the item**, and _Captures_ at the top of the form, for both types.
+- **The ingredients say how many still have no price**, while they are folded.
 - **The cost of a craft is filled as soon as you pick the item**, from the ingredient prices
   remembered. The computed cost is only repeated when you typed another one.
 - **A cost is required even when there is FM**; type 0 for something that cost nothing.

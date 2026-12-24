@@ -182,7 +182,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 - `purchase-import.js`: screenshots pasted anywhere, dropped on the form or picked are read
   in turn and used straight away: with a recipe shown (the form's `RecipeHook` and its
   "recipechange" event), `ingredientPrices` fills the unit prices; otherwise the total goes into
-  the cost field (_Coût recette_ or _Prix d'achat_). "Vérifier (N)" opens
+  the cost field (_Recette_ or _Prix d'achat_). "Vérifier (N)" opens
   the editable list (each line's picture, flags, running total) on a copy, kept only by
   "Utiliser". Changing that cost by hand or adding the trade forgets them.
 - `chart.js` draws one SVG bar chart; a chart library would be most of the page weight for one chart.

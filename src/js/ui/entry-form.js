@@ -15,7 +15,7 @@ import { recipeCost } from "../data/catalog.js";
 import { formatShortDate, todayIso } from "../domain/dates.js";
 import { evaluateKamas, formatKamas, formatPercent, isKamas, ratioPercent, signClass } from "../domain/kamas.js";
 import { itemHistory } from "../domain/stats.js";
-import { normalize } from "../domain/text.js";
+import { normalize, plural } from "../domain/text.js";
 import { profit } from "../domain/trade.js";
 import { attachAutocomplete } from "./autocomplete.js";
 import { closeOnClickOutside } from "./dismiss.js";
@@ -35,7 +35,7 @@ import { $, $$, clearInvalid, esc, runAction, toast } from "./dom.js";
  *   The form fires "recipechange" each time it redraws the recipe box.
  * @property {(prices: Record<string, number>) => void} setUnitPrices  fills these unit prices; the
  *   recipe's cost follows them again
- * @property {() => string} costName  what the cost field holds: "Coût recette" or "Prix d'achat"
+ * @property {() => string} costName  what the cost field holds: "Recette" or "Prix d'achat"
  */
 
 /**
@@ -52,7 +52,11 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     recipe: $("#recipeBox", form),
     cost: /** @type {HTMLInputElement} */ ($("#f-cost", form)),
     costName: $("#f-cost-name", form),
-    fm: /** @type {HTMLDetailsElement} */ ($("#f-fm", form)),
+    fm: $("#f-fm", form),
+    fmFold: /** @type {HTMLDetailsElement} */ ($("#f-fm details", form)),
+    addFm: $("#f-fm-add", form),
+    lot: $("#f-lot", form),
+    qty: /** @type {HTMLInputElement} */ ($("#f-qty", form)),
     runes: /** @type {HTMLInputElement} */ ($("#f-runes", form)),
     balance: $("#f-balance", form),
     investment: $("#f-investment", form),
@@ -81,6 +85,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
      */
     unitPrices: {},
     runes: 0,
+    /** "+ FM" was clicked: its line shows, even empty. */
+    withFm: false,
     /**
      * Kamas and rune value held before and after forging (kb, rb, ka, ra). When a "before" and an
      * "after" are set, what was spent, (kb + rb) − (ka + ra), is the FM cost of the whole operation:
@@ -125,7 +131,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   const crafting = () => draft.cat === CATEGORY.CRAFT;
   /** The item is priced from what it was bought for, plus FM. */
   const buying = () => draft.cat === CATEGORY.RESALE;
-  const costName = () => (buying() ? "Prix d'achat" : "Coût recette");
+  const costName = () => (buying() ? "Prix d'achat" : "Recette");
   /** The investment: the recipe's cost or the purchase price, plus FM. NaN until that cost is readable. */
   const investment = () => {
     const cost = evaluateKamas(el.cost.value);
@@ -135,10 +141,12 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     const v = balanceFm() ?? draft.runes;
     return v ? formatKamas(v) : "";
   };
-  /** The amounts are for the whole lot: says so next to their labels. */
-  function syncLotTags() {
-    const lot = crafting() && draft.craftItem && draft.qty > 1 ? ` ×${draft.qty}` : "";
-    $$(".lot-tag", form).forEach((tag) => (tag.textContent = lot));
+  /** The number of crafts, asked for a recipe only; the amounts are for all of them. */
+  function syncLot() {
+    const lot = Boolean(crafting() && draft.craftItem);
+    el.lot.hidden = !lot;
+    if (document.activeElement !== el.qty) el.qty.value = String(draft.qty);
+    $$(".lot-tag", form).forEach((tag) => (tag.textContent = lot && draft.qty > 1 ? ` ×${draft.qty}` : ""));
   }
   /** What the balance gives: the amount (or the "after is higher" warning) and the subtraction. */
   const balanceSummary = () => {
@@ -284,7 +292,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   // ----- recipe helper -----
   function renderRecipe() {
     const item = draft.craftItem;
-    syncLotTags();
+    syncLot();
     if (buying() || !item) {
       el.recipe.innerHTML = "";
       form.dispatchEvent(new Event("recipechange"));
@@ -298,21 +306,16 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
         return `<tr><td class="q num" data-q="${qty}">${qty * draft.qty}×</td><td>${name}</td><td class="r"><input type="text" class="kamas" data-ing="${id}" value="${p != null ? formatKamas(p) : ""}" placeholder="prix/u" aria-label="Prix unitaire ${name}"></td></tr>`;
       })
       .join("");
-    // Folded, the header still has the number of crafts, which every amount depends on. The cost
-    // these prices give is in the field under it, so it is only repeated when that is another one.
-    el.recipe.innerHTML = `<div class="recipe">
-      <details class="fold" data-fold="ing"${draft.open ? " open" : ""}>
-        <summary><span>Recette · niv. ${item.level}</span><span class="qty" title="Nombre de crafts">×<input type="text" inputmode="numeric" id="f-qty" class="num" value="${draft.qty}" aria-label="Nombre de crafts"></span></summary>
-        <table><tbody>${rows}</tbody></table>
-      </details>
-    </div>
-    <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
+    el.recipe.innerHTML = `<details class="fold" data-fold="ing"${draft.open ? " open" : ""}>
+      <summary>${plural(item.recipe.length, "ingrédient")}<span id="r-missing"></span></summary>
+      <table><tbody>${rows}</tbody></table>
+    </details>
+    <button type="button" class="link" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
     syncComputed();
     form.dispatchEvent(new Event("recipechange"));
   }
   el.recipe.addEventListener("input", (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
-    if (t.id === "f-qty") return setQuantity(t.value);
     if (!t.dataset.ing) return;
     const value = evaluateKamas(t.value);
     // Unreadable or negative amounts count as "no price yet". An emptied field means no price:
@@ -321,7 +324,14 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     refreshTotals();
   });
 
+  el.qty.addEventListener("input", () => setQuantity(el.qty.value));
+
   // ----- FM -----
+  el.addFm.addEventListener("click", () => {
+    draft.withFm = true;
+    updatePreview();
+    el.runes.focus();
+  });
   el.fm.addEventListener("input", (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
     const value = evaluateKamas(t.value);
@@ -355,13 +365,21 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     el.runes.value = runesValue();
   }
   /**
-   * The investment, spelled out only when FM adds to the cost above it; and the button that brings
-   * the computed cost back, when the one in the field is another amount.
+   * What the amounts typed decide: FM and the investment show together, as without FM there is
+   * nothing to add up; the button that brings the computed cost back shows when the field has
+   * another one; and the ingredients say how many still have no price.
    */
   function syncComputed() {
     const total = investment();
-    el.investment.hidden = !runesTotal() || Number.isNaN(total);
-    $(".num", el.investment).textContent = formatKamas(total);
+    const withFm = draft.withFm || runesTotal() > 0 || Object.keys(draft.balance).length > 0;
+    el.fm.hidden = el.investment.hidden = !withFm;
+    el.addFm.hidden = withFm;
+    $(".num", el.investment).textContent = Number.isNaN(total) ? "—" : formatKamas(total);
+    const missing = $("#r-missing", el.recipe);
+    if (missing) {
+      const n = recipeCost(draft.craftItem?.recipe ?? [], priceOf).missing;
+      missing.textContent = n ? ` · ${n} sans prix` : "";
+    }
     const use = $("#r-use", el.recipe);
     if (use) {
       const computed = ingredientsTotal();
@@ -398,7 +416,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     $$("td[data-q]", el.recipe).forEach((td) => {
       td.textContent = `${Number(td.dataset.q) * n}×`;
     });
-    syncLotTags();
+    syncLot();
     const scale = (/** @type {HTMLInputElement} */ input) => {
       const v = evaluateKamas(input.value);
       if (input.value.trim() && isKamas(v)) input.value = formatKamas(Math.round(v * ratio));
@@ -407,10 +425,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     if (!draft.costFollowsRecipe) scale(el.cost);
     refreshTotals();
   }
-  // The fields in the folds' headers are typed in: clicking them must not fold or unfold.
-  form.addEventListener("click", (e) => {
-    if (["f-runes", "f-qty"].includes(/** @type {HTMLElement} */ (e.target).id)) e.preventDefault();
-  });
   el.recipe.addEventListener("click", (e) => {
     if (!(/** @type {HTMLElement} */ (e.target).closest("#r-use"))) return;
     draft.costFollowsRecipe = true;
@@ -460,12 +474,13 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       craftItem: null,
       unitPrices: {},
       runes: 0,
+      withFm: false,
       balance: {},
       qty: 1,
       costFollowsRecipe: true,
       open: false,
     });
-    el.fm.open = false;
+    el.fmFold.open = false;
     syncFm();
     setCategory(draft.cat);
     showLastSale();
@@ -548,7 +563,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
         if (trade.item.trim() && !isKamas(trade.cost)) {
           // Named as on the form, where the investment is not a field of its own.
           throw new ActionError(
-            `${costName()} illisible : écris par ex. 1.8m ou 1 800 000.`,
+            `${costName()} : montant illisible, écris par ex. 1.8m ou 1 800 000.`,
             undefined,
             isKamas(expected) ? ["cost"] : ["cost", "expected"],
           );

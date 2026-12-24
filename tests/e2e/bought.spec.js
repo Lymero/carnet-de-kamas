@@ -1,5 +1,5 @@
 // Type "Achat": a bought item has a purchase price instead of a recipe, and may be forged (FM).
-import { addTrade, expect, openApp, openRecipeFolds, pickCatalogItem, test } from "./fixtures.js";
+import { addTrade, expect, fillFm, openApp, openRecipeFolds, pickCatalogItem, test } from "./fixtures.js";
 
 const CAPE = "Cape d'Ogivol";
 const type = (page, value) => page.locator(`#f-cat button[data-v="${value}"]`);
@@ -10,7 +10,7 @@ async function addBoughtCape(page, { sold = false } = {}) {
   await page.selectOption("#f-tax", "0");
   await pickCatalogItem(page, "cape d og", CAPE);
   await page.fill("#f-cost", "2m");
-  await page.fill("#f-runes", "500k");
+  await fillFm(page, "500k");
   await page.fill("#f-exp", "4m");
   if (sold) await page.check("#f-sold");
   await page.click("#f-submit");
@@ -34,7 +34,7 @@ test("a bought item shows no recipe; its investment is the purchase price plus F
   await expect(page.locator("label[for=f-cost]")).toHaveText("Prix d'achat");
   await page.fill("#f-cost", "2m");
   await expect(page.locator("#f-investment")).toBeHidden();
-  await page.fill("#f-runes", "500k");
+  await fillFm(page, "500k");
   await expect(page.locator("#f-investment")).toContainText(/Investissement\s*2\s500\s000/);
   await page.fill("#f-exp", "4m");
   await expect(page.locator("#f-preview b")).toHaveText(/^1\s500\s000 /);
@@ -51,7 +51,7 @@ test("a cost typed as a craft becomes the purchase price, and FM stays", async (
   await openApp(page, { catalog: false });
   await page.fill("#f-item", "Objet hors catalogue");
   await page.fill("#f-cost", "1.8m");
-  await page.fill("#f-runes", "300k");
+  await fillFm(page, "300k");
   await type(page, "resale").click();
   await expect(page.locator("#f-cost")).toHaveValue(/^1\s800\s000$/);
   await expect(page.locator("#f-investment")).toContainText(/2\s100\s000/);
@@ -62,10 +62,10 @@ test("a purchase price is required, even with an FM cost", async ({ page }) => {
   await type(page, "resale").click();
   await page.fill("#f-item", "Kokulte");
   await page.keyboard.press("Escape");
-  await page.fill("#f-runes", "300k");
+  await fillFm(page, "300k");
   await page.fill("#f-exp", "1m");
   await page.click("#f-submit");
-  await expect(page.locator(".toast")).toContainText("Prix d'achat illisible");
+  await expect(page.locator(".toast")).toContainText("Prix d'achat : montant illisible");
   await expect(page.locator("#f-cost")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#f-cost")).toBeFocused();
   await expect(page.locator("#c-all")).toHaveText("0");
@@ -129,7 +129,7 @@ test("choosing Achat first holds when picking an item crafted before", async ({ 
 test("a trade recorded as a craft can be changed to Achat, which hides its recipe", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", CAPE);
-  await page.fill("#f-runes", "500k");
+  await fillFm(page, "500k");
   await page.fill("#f-cost", "2m");
   await page.fill("#f-exp", "4m");
   await page.click("#f-submit");
