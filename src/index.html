@@ -31,55 +31,7 @@
           <div class="form-body">
             <div class="form-head">
               <h2>Nouvelle opération</h2>
-              <button
-                class="icon-btn"
-                type="button"
-                id="f-reset"
-                title="Vider le formulaire"
-                aria-label="Vider le formulaire"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 12a8 8 0 1 0 2.3-5.6" />
-                  <path d="M4 4v4.5h4.5" />
-                </svg>
-              </button>
-            </div>
-            <div class="field">
-              <label for="f-item">Objet</label>
-              <input
-                type="text"
-                id="f-item"
-                placeholder="Cape d'Ogivol…"
-                title="Raccourci : N"
-                aria-keyshortcuts="N"
-                role="combobox"
-                aria-expanded="false"
-                aria-controls="f-item-list"
-                aria-autocomplete="list"
-              />
-              <div class="ac" id="f-item-list" role="listbox" aria-label="Suggestions" hidden></div>
-            </div>
-            <div class="field">
-              <span class="lbl" id="f-cat-label">Type</span>
-              <div class="seg" id="f-cat" role="group" aria-labelledby="f-cat-label">
-                <button type="button" data-v="craft" aria-pressed="true">Craft</button>
-                <button type="button" data-v="resale" aria-pressed="false">Achat</button>
-              </div>
-            </div>
-            <div id="recipeBox"></div>
-            <div class="row2">
-              <div class="field">
-                <label for="f-cost">Investissement</label>
-                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
-              </div>
-              <div class="field">
-                <label for="f-exp">Vente prévue</label>
-                <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />
-              </div>
-              <span class="hint last-sale" id="f-last" hidden></span>
-            </div>
-            <!-- Reads chat screenshots offline (ui/purchase-import.js). -->
-            <div class="shots-bar">
+              <!-- Reads chat screenshots offline and fills the cost (ui/purchase-import.js). -->
               <button
                 type="button"
                 class="chip"
@@ -96,6 +48,115 @@
               <button type="button" class="chip" id="f-shots-check" title="Vérifier les lots lus" hidden></button>
               <span class="sr" id="f-shots-status" aria-live="polite"></span>
               <input type="file" id="f-shots-file" multiple hidden />
+              <button
+                class="icon-btn"
+                type="button"
+                id="f-reset"
+                title="Vider le formulaire"
+                aria-label="Vider le formulaire"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12a8 8 0 1 0 2.3-5.6" />
+                  <path d="M4 4v4.5h4.5" />
+                </svg>
+              </button>
+            </div>
+            <div class="item-row">
+              <div class="field">
+                <label for="f-item">Objet</label>
+                <input
+                  type="text"
+                  id="f-item"
+                  placeholder="Cape d'Ogivol…"
+                  title="Raccourci : N"
+                  aria-keyshortcuts="N"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-controls="f-item-list"
+                  aria-autocomplete="list"
+                />
+                <div class="ac" id="f-item-list" role="listbox" aria-label="Suggestions" hidden></div>
+              </div>
+              <div class="field" id="f-lot" hidden>
+                <label for="f-qty">Quantité</label>
+                <input type="text" inputmode="numeric" id="f-qty" class="num" value="1" title="Nombre de crafts" />
+              </div>
+            </div>
+            <div class="field">
+              <span class="lbl" id="f-cat-label">Type</span>
+              <div class="seg" id="f-cat" role="group" aria-labelledby="f-cat-label">
+                <button type="button" data-v="craft" aria-pressed="true">Craft</button>
+                <button type="button" data-v="resale" aria-pressed="false">Achat</button>
+              </div>
+            </div>
+            <!-- One sum, read from top to bottom: what the item cost, FM (often 0), then its sale. -->
+            <div class="sum">
+              <div class="sum-line">
+                <label for="f-cost"
+                  ><span id="f-cost-name">Recette</span><span class="lot-tag"></span><small id="f-missing"></small
+                ></label>
+                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
+                <div id="recipeBox"></div>
+              </div>
+              <div class="sum-line" id="f-fm">
+                <label for="f-runes">FM<small id="f-balance" hidden></small></label>
+                <input type="text" class="kamas none" id="f-runes" value="0" />
+                <details class="fold">
+                  <summary title="Calcul avant / après" aria-label="Calcul avant / après">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="5" y="3" width="14" height="18" rx="2" />
+                      <path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01" />
+                    </svg>
+                  </summary>
+                  <table class="bal">
+                    <thead>
+                      <tr>
+                        <td></td>
+                        <th>Kamas</th>
+                        <th>Runes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Avant</td>
+                        <td class="r">
+                          <input type="text" class="kamas" data-bal="kb" placeholder="0" aria-label="Kamas avant" />
+                        </td>
+                        <td class="r">
+                          <input
+                            type="text"
+                            class="kamas"
+                            data-bal="rb"
+                            placeholder="0"
+                            aria-label="Valeur des runes avant"
+                          />
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Après</td>
+                        <td class="r">
+                          <input type="text" class="kamas" data-bal="ka" placeholder="0" aria-label="Kamas après" />
+                        </td>
+                        <td class="r">
+                          <input
+                            type="text"
+                            class="kamas"
+                            data-bal="ra"
+                            placeholder="0"
+                            aria-label="Valeur des runes après"
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </details>
+              </div>
+              <div class="sum-line total" id="f-investment"><span>Investissement</span><span class="num">—</span></div>
+              <div class="sum-line sale">
+                <label for="f-exp">Vente prévue<span class="lot-tag"></span></label>
+                <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />
+                <span class="hint" id="f-last" hidden></span>
+              </div>
             </div>
             <div class="row2">
               <div class="field">

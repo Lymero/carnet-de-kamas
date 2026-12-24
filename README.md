@@ -70,36 +70,36 @@ price you first listed at and _Vendu à_ the new one. On top of the 2 % of the f
 it costs 2 % of the new price, and raising it costs 2 % of the increase only. Trades recorded with
 the 1 % rate from before Dofus 3.8 keep it, and those recorded before this option have no tax.
 
-**Price a craft.** Pick a craftable item with type _Craft_ and enter unit prices in the
-recipe box (_Recette_ starts folded, showing its subtotal). Editing the investment by hand
-stops the auto-fill; _Utiliser le coût calculé_ turns it back on. To craft several at once, set
-_Crafts_ **×** at the top of the recipe (e.g. 10): ingredient quantities, the investment and the
-planned sale are multiplied, while unit prices stay per unit.
+**Price a craft.** Pick a craftable item with type _Craft_ and enter unit prices in the list that
+the button in _Recette_ opens (under the name, it says how many have no price yet): they fill the
+recipe's cost. Typing that cost by hand stops the auto-fill; _Utiliser le coût calculé_ turns it
+back on. To craft several at once, set _Quantité_ next to the item (e.g. 10): ingredient
+quantities, the recipe's cost and the planned sale are multiplied, while unit prices stay per
+unit.
 
-Forgemagie has its own _FM_ box under the recipe, its total in the header: type its cost there for
-the whole operation (it is not multiplied by **×**), or fill _Avant_ / _Après_: your kamas and the
-value of your runes before and after forging. What you spent, (kamas + runes before) − (kamas +
-runes after), shown as you type, becomes the FM cost. The investment is the ingredients plus FM.
-The FM cost recorded with each trade shows in _Historique_ (_dont FM_, part of _Investi_) and in
-_Analyse_.
+Forgemagie has its own _FM_ line, 0 unless you type its cost there, for the whole operation (it is
+not multiplied by _Quantité_), or click the calculator in the field and fill _Avant_ / _Après_:
+your kamas and the value of your runes before and after forging. What you spent, (kamas + runes
+before) − (kamas + runes after), shown as you type, becomes the FM cost. The investment is the
+recipe's cost plus FM, shown under them. The FM cost recorded with each trade shows in
+_Historique_ (_dont FM_, part of _Investi_) and in _Analyse_.
 
 **Price a bought item.** Type _Achat_ is for any item you did not craft, forged or not.
-It has a _Prix d'achat_ instead of a recipe, and the same _FM_ box: the investment is the two
-added up. Without FM, just type the investment.
+It has a _Prix d'achat_ instead of a recipe, and the same _FM_ line: the investment is the two
+added up. Without FM, leave it at 0.
 
-**Investment from chat screenshots.** Copy a screenshot of the game chat and paste it
-anywhere in the app (Ctrl+V), drop it on the form, or use _Captures_. The
-purchase lines (`10 x [Griffe de Buboxor] (228 223 kamas)`) are read on your computer, with no
-internet connection. With a craft's recipe shown, the buttons sit in the recipe box and the
-lots bought fill the ingredients' unit prices (paid ÷ bought), so the investment follows the
-recipe; otherwise their total goes straight into the investment field. Paste the next
-screenshot to add it (up to 10); lines repeated where two screenshots overlap are left out.
-Other chat lines are ignored.
+**Investment from chat screenshots.** Copy a screenshot of the game chat and paste it anywhere in
+the app (Ctrl+V), drop it on the form, or use _Captures_. The purchase lines (`10 x [Griffe de
+Buboxor] (228 223 kamas)`) are read on your computer, with no internet connection. With a craft's
+recipe shown, the lots bought fill the ingredients' unit prices (paid ÷ bought), and the recipe's
+cost follows; otherwise their total goes straight into _Recette_ or _Prix d'achat_. Paste the next
+screenshot to add it (up to 10); lines repeated where two screenshots overlap are left out. Other
+chat lines are ignored.
 
 To double-check, _Vérifier (N)_ shows every line as its picture from the screenshot, in a list you
 can edit: _à vérifier_ marks an unsure reading, _manquante ?_ a line the reader missed and
 _doublon ?_ a probable repeat. _Utiliser_ puts the corrected sum in the field. Typing
-another investment or adding the trade forgets the screenshots.
+another cost or adding the trade forgets the screenshots.
 
 **Record a sale.** _En cours_ → _Vendu_ → confirm the real price and date. The profit, after tax,
 shows before you confirm, and _Annuler_ in the message that follows puts the item back for sale.

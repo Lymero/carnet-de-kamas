@@ -1,20 +1,20 @@
 /**
- * @file Fills the investment field from screenshots of the game chat listing purchases
+ * @file Fills the cost field from screenshots of the game chat listing purchases
  * (`10 x [Griffe de Buboxor] (228 223 kamas)`), read on this computer by the offline text
  * reader (ui/screenshot-ocr.js).
  *
  * Screenshots come in by pasting one anywhere on the page (Ctrl+V, no other dialog open),
  * dropping them on the entry form, or the "Captures" button. Each is read at once and
- * used straight away: the reading is trusted. While a craft's recipe is shown, the
- * buttons sit in the recipe box and the lots bought fill the ingredients' unit prices
- * (the investment follows the recipe); otherwise their total goes into the investment.
+ * used straight away: the reading is trusted. While a craft's recipe is shown, the lots
+ * bought fill the ingredients' unit prices (the recipe's cost follows them); otherwise
+ * their total goes into the cost field (the recipe's cost, or a bought item's purchase price).
  * Further screenshots add to the same purchase, lines repeated where two overlap left out.
  *
  * "Vérifier (N)" opens the list of lines read, each as its picture cut from the
  * screenshot, to double-check and fix (counted or not, lot size, price; lines added or removed)
  * with a running total; "Utiliser" writes it to the field.
  *
- * The screenshots belong to the investment shown: changing the field by hand or adding
+ * The screenshots belong to the amount shown: changing the field by hand or adding
  * the trade forgets them. Nothing is saved, so no action is involved.
  */
 
@@ -67,26 +67,22 @@ export function mountPurchaseImport({ dialog, form, recipe }) {
   const status = /** @type {HTMLElement} */ ($("#f-shots-status", form));
   const fileInput = /** @type {HTMLInputElement} */ ($("#f-shots-file", form));
   const pickLabel = /** @type {HTMLElement} */ ($("span", pick));
-  const bar = /** @type {HTMLElement} */ (pick.parentElement);
-  /** Where the buttons go back to when no recipe is shown. */
-  const home = document.createComment("screenshot buttons");
-  bar.before(home);
   const reader = createScreenshotReader();
 
   /** @type {Shot[]} */
   let shots = [];
-  /** @type {Row[]} the lines of all screenshots, as last used for the investment */
+  /** @type {Row[]} the lines of all screenshots, as last used for the cost */
   let rows = [];
   /** @type {Row[]|null} the list being checked in the dialog: a copy, kept only by "Utiliser" */
   let draft = null;
-  /** The value written to the investment field, to notice when it is changed by hand. */
+  /** The value written to the cost field, to notice when it is changed by hand. */
   let written = "";
   /** Screenshots are read one after the other, in the order they came. */
   let queue = Promise.resolve();
   let waiting = 0;
   /** @type {ReturnType<typeof setTimeout>|undefined} */
   let idle;
-  /** The recipe the lots were last used for (its item id), or null for the investment. */
+  /** The recipe the lots were last used for (its item id), or null for the cost field. */
   /** @type {number|null} */
   let usedFor = null;
   /** Lines of the list being checked that are not ingredients of the recipe shown. */
@@ -125,18 +121,15 @@ export function mountPurchaseImport({ dialog, form, recipe }) {
     addFiles([...(e.dataTransfer?.files ?? [])]);
   });
 
-  // ----- in the recipe box while a recipe is shown -----
   form.addEventListener("recipechange", () => {
     const target = recipe?.current();
-    if (target) target.slot.append(bar);
-    else home.after(bar);
     // Another item picked after pasting: the lots now go to it.
     if (rows.length && (target?.id ?? null) !== usedFor) apply(rows);
   });
 
-  // ----- the screenshots belong to the investment shown -----
-  costInput.addEventListener("input", () => {
-    if (costInput.value !== written) forget();
+  // ----- the screenshots belong to the amount shown -----
+  form.addEventListener("input", (e) => {
+    if (e.target === costInput && costInput.value !== written) forget();
   });
   form.addEventListener("reset", forget);
 
@@ -211,7 +204,7 @@ export function mountPurchaseImport({ dialog, form, recipe }) {
   }
 
   /**
-   * Writes the total of the counted lines to the investment field.
+   * Writes the total of the counted lines to the recipe's prices or the cost field.
    * @param {Row[]} lines
    */
   function apply(lines) {
@@ -231,14 +224,14 @@ export function mountPurchaseImport({ dialog, form, recipe }) {
         );
         return;
       }
-      // None of these lots is an ingredient: their total is the investment, as without a recipe.
+      // None of these lots is an ingredient: their total is the cost, as without a recipe.
     }
     const total = purchaseTotal(counted);
     written = formatKamas(total);
     costInput.value = written;
     // The form reacts as to typing: preview, and the recipe stops filling the field.
     costInput.dispatchEvent(new Event("input", { bubbles: true }));
-    toast(`Investissement : ${written} (${plural(counted.length, "lot")})`);
+    toast(`${recipe?.costName() ?? "Coût"} : ${written} (${plural(counted.length, "lot")})`);
   }
 
   function renderBar() {

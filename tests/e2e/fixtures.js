@@ -73,13 +73,13 @@ export async function pickCatalogItem(page, query, expectedName) {
 }
 
 /**
- * Opens the recipe box folds (ingredients, runes / FM), closed by default.
+ * Opens the folds of the entry form (ingredients, FM before / after), closed by default.
  * @param {import("@playwright/test").Page} page
  */
 export async function openRecipeFolds(page) {
   // Opened directly: clicking one summary would close the other (a click outside it).
   await page
-    .locator("#recipeBox details.fold")
+    .locator("#addForm details.fold")
     .evaluateAll((folds) => folds.forEach((d) => /** @type {HTMLDetailsElement} */ (d.open = true)));
 }
 
