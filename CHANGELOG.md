@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Fields side by side have the same height**: the date boxes were slightly taller than the lists and
+  the amounts next to them, in every form.
+
 ## 3.6.0 (2026-12-24)
 
 ### Added
