@@ -89,21 +89,17 @@
                 <button type="button" data-v="resale" aria-pressed="false">Achat</button>
               </div>
             </div>
-            <!-- One sum, read from top to bottom: what the item cost, FM if any, then its sale. -->
+            <!-- One sum, read from top to bottom: what the item cost, FM (often 0), then its sale. -->
             <div class="sum">
               <div class="sum-line">
                 <label for="f-cost"><span id="f-cost-name">Recette</span><span class="lot-tag"></span></label>
                 <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
               </div>
               <div id="recipeBox"></div>
-              <div class="sum-line" id="f-no-fm">
-                <span>FM</span>
-                <button type="button" class="btn" id="f-fm-add" aria-label="Ajouter une FM">+ Ajouter</button>
-              </div>
-              <div id="f-fm" hidden>
+              <div id="f-fm">
                 <div class="sum-line">
                   <label for="f-runes">FM <span id="f-balance" hidden></span></label>
-                  <input type="text" class="kamas" id="f-runes" placeholder="350k" />
+                  <input type="text" class="kamas none" id="f-runes" value="0" />
                 </div>
                 <details class="fold">
                   <summary>Calculer avec avant / après</summary>
@@ -150,9 +146,7 @@
                   </table>
                 </details>
               </div>
-              <div class="sum-line total" id="f-investment" hidden>
-                <span>Investissement</span><span class="num"></span>
-              </div>
+              <div class="sum-line total" id="f-investment"><span>Investissement</span><span class="num">—</span></div>
               <div class="sum-line sale">
                 <label for="f-exp">Vente prévue<span class="lot-tag"></span></label>
                 <input type="text" id="f-exp" class="kamas" placeholder="2.6m" />

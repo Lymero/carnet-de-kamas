@@ -486,24 +486,18 @@ input.kamas {
   align-items: center;
   gap: 10px;
 }
-.sum-line label,
-#f-no-fm span {
+.sum-line label {
   font-weight: 500;
-}
-/* Where the FM amount goes once added, and as tall; gold, not to pass for an amount field. */
-#f-fm-add {
-  padding: 8px 10px;
-  border-color: var(--accent);
-  color: color-mix(in srgb, var(--accent) 85%, var(--ink));
-  font-weight: 600;
-}
-#f-fm-add:hover {
-  background: var(--accent-soft);
 }
 .sum-line input {
   font-weight: 600;
 }
 .sum-line input::placeholder {
+  font-weight: 400;
+}
+/* No FM: its 0 stays in the background. */
+#f-runes.none {
+  color: var(--muted);
   font-weight: 400;
 }
 .sum-line.total,
@@ -531,9 +525,7 @@ input.kamas {
   display: grid;
   gap: 8px;
 }
-#recipeBox:empty,
-#f-fm[hidden],
-.sum-line[hidden] {
+#recipeBox:empty {
   display: none;
 }
 #f-balance.neg {

@@ -73,25 +73,6 @@ export async function pickCatalogItem(page, query, expectedName) {
 }
 
 /**
- * Shows the FM line of the entry form, hidden while there is no FM.
- * @param {import("@playwright/test").Page} page
- */
-export async function showFm(page) {
-  const add = page.locator("#f-fm-add");
-  if (await add.isVisible()) await add.click();
-}
-
-/**
- * Types an FM cost in the entry form.
- * @param {import("@playwright/test").Page} page
- * @param {string} amount
- */
-export async function fillFm(page, amount) {
-  await showFm(page);
-  await page.fill("#f-runes", amount);
-}
-
-/**
  * Opens the folds of the entry form (ingredients, FM before / after), closed by default.
  * @param {import("@playwright/test").Page} page
  */

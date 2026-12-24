@@ -76,16 +76,16 @@ Typing that cost by hand stops the auto-fill; _Utiliser le coût calculé_ turns
 craft several at once, set _Quantité_ next to the item (e.g. 10): ingredient quantities, the
 recipe's cost and the planned sale are multiplied, while unit prices stay per unit.
 
-Forgemagie has its own _FM_ line: click _+ Ajouter_ and type its cost there for the whole
-operation (it is not multiplied by _Quantité_), or unfold _Calculer avec avant / après_: your
-kamas and the value of your runes before and after forging. What you spent, (kamas + runes before)
-− (kamas + runes after), shown as you type, becomes the FM cost. The investment is the recipe's
-cost plus FM, shown under them when there is FM. The FM cost recorded with each trade shows in
-_Historique_ (_dont FM_, part of _Investi_) and in _Analyse_.
+Forgemagie has its own _FM_ line, 0 unless you type its cost there, for the whole operation (it is
+not multiplied by _Quantité_), or unfold _Calculer avec avant / après_: your kamas and the value
+of your runes before and after forging. What you spent, (kamas + runes before) − (kamas + runes
+after), shown as you type, becomes the FM cost. The investment is the recipe's cost plus FM, shown
+under them. The FM cost recorded with each trade shows in _Historique_ (_dont FM_, part of
+_Investi_) and in _Analyse_.
 
 **Price a bought item.** Type _Achat_ is for any item you did not craft, forged or not.
 It has a _Prix d'achat_ instead of a recipe, and the same _FM_ line: the investment is the two
-added up. Without FM, the purchase price is all there is to type.
+added up. Without FM, leave it at 0.
 
 **Investment from chat screenshots.** Copy a screenshot of the game chat and paste it anywhere in
 the app (Ctrl+V), drop it on the form, or use _Captures_. The purchase lines (`10 x [Griffe de

@@ -3,7 +3,7 @@
  * recipe and FM cost helpers, and profit preview.
  *
  * What the trade cost is typed in two parts, and their sum is its investment: the recipe's cost
- * (a craft) or the purchase price (a bought item), then FM, often empty.
+ * (a craft) or the purchase price (a bought item), then FM, often 0.
  *
  * The form owns its own draft state (what is being typed). It reads app state
  * for history and remembered prices, and submits through `actions.addTrade`.
@@ -54,8 +54,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     costName: $("#f-cost-name", form),
     fm: $("#f-fm", form),
     fmFold: /** @type {HTMLDetailsElement} */ ($("#f-fm details", form)),
-    noFm: $("#f-no-fm", form),
-    addFm: $("#f-fm-add", form),
     lot: $("#f-lot", form),
     qty: /** @type {HTMLInputElement} */ ($("#f-qty", form)),
     runes: /** @type {HTMLInputElement} */ ($("#f-runes", form)),
@@ -86,8 +84,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
      */
     unitPrices: {},
     runes: 0,
-    /** FM was added: its field shows, even empty. */
-    withFm: false,
     /**
      * Kamas and rune value held before and after forging (kb, rb, ka, ra). When a "before" and an
      * "after" are set, what was spent, (kb + rb) − (ka + ra), is the FM cost of the whole operation:
@@ -138,10 +134,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     const cost = evaluateKamas(el.cost.value);
     return isKamas(cost) ? cost + runesTotal() : NaN;
   };
-  const runesValue = () => {
-    const v = balanceFm() ?? draft.runes;
-    return v ? formatKamas(v) : "";
-  };
+  const runesValue = () => formatKamas(balanceFm() ?? draft.runes);
   /** The number of crafts, asked for a recipe only; the amounts are for all of them. */
   function syncLot() {
     const lot = Boolean(crafting() && draft.craftItem);
@@ -328,10 +321,14 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   el.qty.addEventListener("input", () => setQuantity(el.qty.value));
 
   // ----- FM -----
-  el.addFm.addEventListener("click", () => {
-    draft.withFm = true;
-    updatePreview();
-    el.runes.focus();
+  // Its 0 is replaced by what is typed, and comes back when the field is left empty.
+  for (const event of ["focus", "click"]) {
+    el.runes.addEventListener(event, () => {
+      if (el.runes.value === "0") el.runes.select();
+    });
+  }
+  el.runes.addEventListener("blur", () => {
+    if (!el.runes.value.trim()) syncBalance();
   });
   el.fm.addEventListener("input", (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
@@ -366,16 +363,13 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     el.runes.value = runesValue();
   }
   /**
-   * What the amounts typed decide: FM and the investment show together, as without FM there is
-   * nothing to add up; the button that brings the computed cost back shows when the field has
-   * another one; and the ingredients say how many still have no price.
+   * What the amounts typed decide: the investment; the button that brings the computed cost back,
+   * when the field has another one; and how many ingredients still have no price.
    */
   function syncComputed() {
     const total = investment();
-    const withFm = draft.withFm || runesTotal() > 0 || Object.keys(draft.balance).length > 0;
-    el.fm.hidden = el.investment.hidden = !withFm;
-    el.noFm.hidden = withFm;
     $(".num", el.investment).textContent = Number.isNaN(total) ? "—" : formatKamas(total);
+    el.runes.classList.toggle("none", !runesTotal());
     const missing = $("#r-missing", el.recipe);
     if (missing) {
       const n = recipeCost(draft.craftItem?.recipe ?? [], priceOf).missing;
@@ -475,7 +469,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       craftItem: null,
       unitPrices: {},
       runes: 0,
-      withFm: false,
       balance: {},
       qty: 1,
       costFollowsRecipe: true,
