@@ -309,3 +309,34 @@ test("coming back to the item field at once keeps its suggestions open", async (
   await page.waitForTimeout(300);
   await expect(page.locator("#f-item-list")).toBeVisible();
 });
+
+test("the refused fields are marked and the first is focused, until corrected or emptied", async ({ page }) => {
+  await openApp(page, { catalog: false });
+  await page.fill("#f-item", "Kokulte");
+  await page.keyboard.press("Escape");
+  await page.fill("#f-exp", "beaucoup");
+  await page.click("#f-submit");
+  await expect(page.locator("#addForm [aria-invalid=true]")).toHaveCount(2);
+  await expect(page.locator("#f-cost")).toBeFocused();
+  await page.fill("#f-cost", "1m");
+  await expect(page.locator("#f-cost")).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#f-exp")).toHaveAttribute("aria-invalid", "true");
+  await page.click("#f-reset");
+  await expect(page.locator("#addForm [aria-invalid=true]")).toHaveCount(0);
+});
+
+test("Ajouter stays in view with a long recipe, and every field can be reached", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page);
+  await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+  await openRecipeFolds(page);
+  await expect(page.locator("#f-submit")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#f-preview")).toBeInViewport({ ratio: 1 });
+  const covered = await page.locator("#f-sold").evaluate((input) => {
+    input.focus();
+    const field = input.getBoundingClientRect();
+    return field.bottom > document.querySelector(".form-foot").getBoundingClientRect().top;
+  });
+  expect(covered, "the footer covers the focused field").toBe(false);
+  await expect(page.locator("#f-submit")).toBeInViewport({ ratio: 1 });
+});

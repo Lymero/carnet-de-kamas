@@ -22,7 +22,7 @@ import {
   saveTaxPreference,
   taxFromChoice,
 } from "./hdv-tax.js";
-import { $, $$, esc, runAction, toast } from "./dom.js";
+import { $, $$, clearInvalid, esc, runAction, toast } from "./dom.js";
 
 /**
  * @typedef {Object} RecipeHook  Lets the screenshot reader (ui/purchase-import.js) fill the recipe.
@@ -40,6 +40,7 @@ import { $, $$, esc, runAction, toast } from "./dom.js";
  */
 export function mountEntryForm(form, { state, actions, onAdded }) {
   const el = {
+    body: $(".form-body", form),
     item: /** @type {HTMLInputElement} */ ($("#f-item", form)),
     list: $("#f-item-list", form),
     cat: $("#f-cat", form),
@@ -431,6 +432,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   function updatePreview() {
     const cost = evaluateKamas(el.cost.value);
     const expected = evaluateKamas(el.expected.value);
+    // The recipe, the last trade or a calculation can make a refused amount right without typing in it.
+    if (isKamas(cost)) clearInvalid(el.cost);
+    if (isKamas(expected)) clearInvalid(el.expected);
     const planned = { cost, expected, sold: false, soldPrice: null, ...taxFromChoice(el.tax.value) };
     if (Number.isNaN(cost) || Number.isNaN(expected)) {
       el.preview.textContent = "—";
@@ -446,6 +450,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   // ----- submit -----
   function reset() {
     form.reset();
+    Object.values(inputs).forEach(clearInvalid);
+    el.body.scrollTop = 0;
     prefilled = {};
     el.date.value = todayIso();
     el.tax.value = loadTaxPreference();
@@ -507,36 +513,42 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     reset();
     el.item.focus();
   });
+  /** Where a refused field shows. The sale date of a trade already sold is today's: only the date can be wrong. */
+  const inputs = { item: el.item, date: el.date, cost: el.cost, expected: el.expected, soldDate: el.date };
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    runAction(el.submit, async () => {
-      const sold = el.sold.checked;
-      const expected = evaluateKamas(el.expected.value);
-      /** @type {Omit<import("../domain/trade.js").Trade, "id">} */
-      const trade = {
-        date: el.date.value || todayIso(),
-        item: el.item.value,
-        cat: draft.cat,
-        cost: evaluateKamas(el.cost.value),
-        expected,
-        sold,
-        soldPrice: sold ? expected : null,
-        soldDate: sold ? todayIso() : null,
-        ...taxFromChoice(el.tax.value),
-      };
-      if (buying()) {
-        if (runesTotal()) trade.runes = runesTotal();
-      } else if (draft.craftItem) {
-        trade.recipe = draft.craftItem.recipe.map(([id, qty]) => [id, qty * draft.qty, priceOf(id) ?? null]);
-        trade.runes = runesTotal();
-        if (draft.qty > 1) trade.qty = draft.qty;
-      }
-      const { trade: saved, warning } = await actions.addTrade(trade, draft.unitPrices);
-      reset();
-      toast(warning ? `${saved.item} ajouté. ${warning}` : `${saved.item} ajouté`);
-      onAdded(saved);
-      el.item.focus();
-    });
+    runAction(
+      el.submit,
+      async () => {
+        const sold = el.sold.checked;
+        const expected = evaluateKamas(el.expected.value);
+        /** @type {Omit<import("../domain/trade.js").Trade, "id">} */
+        const trade = {
+          date: el.date.value || todayIso(),
+          item: el.item.value,
+          cat: draft.cat,
+          cost: evaluateKamas(el.cost.value),
+          expected,
+          sold,
+          soldPrice: sold ? expected : null,
+          soldDate: sold ? todayIso() : null,
+          ...taxFromChoice(el.tax.value),
+        };
+        if (buying()) {
+          if (runesTotal()) trade.runes = runesTotal();
+        } else if (draft.craftItem) {
+          trade.recipe = draft.craftItem.recipe.map(([id, qty]) => [id, qty * draft.qty, priceOf(id) ?? null]);
+          trade.runes = runesTotal();
+          if (draft.qty > 1) trade.qty = draft.qty;
+        }
+        const { trade: saved, warning } = await actions.addTrade(trade, draft.unitPrices);
+        reset();
+        toast(warning ? `${saved.item} ajouté. ${warning}` : `${saved.item} ajouté`);
+        onAdded(saved);
+        el.item.focus();
+      },
+      inputs,
+    );
   });
 
   el.date.value = todayIso();

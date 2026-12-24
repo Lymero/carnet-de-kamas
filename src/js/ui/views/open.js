@@ -18,28 +18,41 @@ import {
   formatCompact,
   formatKamas,
   formatPercent,
+  isKamas,
   ratioPercent,
   signClass,
 } from "../../domain/kamas.js";
 import { fmCost } from "../../domain/stats.js";
 import { normalize } from "../../domain/text.js";
-import { dateOrder, isOpen, lotSize, profit, splitSale } from "../../domain/trade.js";
-import { $, closest, esc, renderKeepingFocus, runAction, toast } from "../dom.js";
+import { dateOrder, isOpen, lotSize, profit, splitSale, withTax } from "../../domain/trade.js";
+import { $, closest, esc, renderKeepingFocus, runAction, toast, UNDO_MS } from "../dom.js";
 import { TAX_HINT, taxFromChoice, taxOptions } from "../hdv-tax.js";
 import { categoryPill } from "../pills.js";
 import { nextSort, sortButton, sortRows } from "../sort.js";
 
 /** @typedef {import("../../domain/trade.js").Trade} Trade */
 
-/** Sort keys, as in the history. @type {import("../sort.js").SortColumn<Trade>[]} */
+/** Sort keys, as in the history; the header puts the first three over the item's name. @type {import("../sort.js").SortColumn<Trade>[]} */
 const SORTS = [
   { key: "date", label: "Date", value: dateOrder, first: -1 },
   { key: "item", label: "Objet", value: (t) => normalize(t.item) },
   { key: "cat", label: "Type", value: (t) => t.cat },
   { key: "cost", label: "Investi", value: (t) => t.cost, numeric: true },
   { key: "expected", label: "Prévu", value: (t) => t.expected, numeric: true },
+  { key: "profit", label: "Bénéfice", value: profit, numeric: true },
   { key: "pct", label: "Marge", value: (t) => ratioPercent(profit(t), t.cost), numeric: true },
 ];
+
+/**
+ * An amount of a row, short with the exact one on hover. Its label only shows when the
+ * header is not above it (narrow windows); screen readers always get it.
+ * @param {string} label
+ * @param {number} n
+ * @param {string} [cls]
+ * @param {string} [after]  HTML under the amount
+ */
+const amount = (label, n, cls = "", after = "") =>
+  `<div class="c"><small class="label">${label}</small><span class="num ${cls}" title="${esc(formatKamas(n))}">${formatCompact(n)}</span>${after}</div>`;
 
 /**
  * @param {{actions: ReturnType<typeof import("../../actions.js").createActions>, openEditor: (t: Trade) => void, redo: (t: Trade) => void}} ctx
@@ -54,6 +67,18 @@ export function createOpenView({ actions, openEditor, redo }) {
   /** Survives switching tabs. */
   let sort = { key: "date", dir: -1 };
 
+  /** The profit of the sale being typed, after tax, as it would be recorded. @param {Trade} trade */
+  function saleProfit(trade) {
+    const price = evaluateKamas(sale?.price);
+    const qty = Number(sale?.qty);
+    if (!sale || !isKamas(price) || !Number.isInteger(qty) || qty < 1 || qty > lotSize(trade)) {
+      return `<b class="num" id="s-profit">—</b>`;
+    }
+    const { sold } = splitSale(withTax(trade, sale.tax), qty, price, todayIso(), "");
+    const p = profit(sold);
+    return `<b class="num ${signClass(p)}" id="s-profit">${formatKamas(p)} (${formatPercent(ratioPercent(p, sold.cost))})</b>`;
+  }
+
   function render() {
     const today = todayIso();
     const open = sortRows(current.trades.filter(isOpen), SORTS, sort, (a, b) =>
@@ -64,8 +89,13 @@ export function createOpenView({ actions, openEditor, redo }) {
       root.innerHTML = `<div class="empty">Rien en vente pour l'instant.<br>Ajoute un craft ou un achat à gauche : il apparaîtra ici jusqu'à ce que tu le marques vendu.</div>`;
       return;
     }
-    const sortBar = `<div class="open-sort" role="group" aria-label="Trier">${SORTS.map((c) => sortButton(c, sort)).join("")}</div>`;
-    root.innerHTML = `${sortBar}<div class="open">${open
+    const buttons = (/** @type {typeof SORTS} */ columns) => columns.map((c) => sortButton(c, sort)).join("");
+    const sortBar = `<div class="open-sort" role="group" aria-label="Trier"><div class="it">${buttons(SORTS.slice(0, 3))}</div>${SORTS.slice(
+      3,
+    )
+      .map((c) => buttons([c]))
+      .join("")}</div>`;
+    root.innerHTML = `<div class="open">${sortBar}${open
       .map((t) => {
         const p = profit(t);
         const fm = fmCost(t);
@@ -76,11 +106,10 @@ export function createOpenView({ actions, openEditor, redo }) {
         <div class="it"><b>${esc(t.item)}</b><small><span>${esc(formatShortDate(t.date))} ·</span>${categoryPill(t)}${
           lotSize(t) > 1 ? `<span class="lot" title="Lot de ${lotSize(t)}">×${lotSize(t)}</span>` : ""
         }${age}</small></div>
-        <div class="c"><small>Investi</small><span class="num">${formatCompact(t.cost)}</span>${
-          fm ? `<small class="fm" title="${esc(formatKamas(fm))}">dont FM ${formatCompact(fm)}</small>` : ""
-        }</div>
-        <div class="c"><small>Prévu</small><span class="num">${formatCompact(t.expected)}</span></div>
-        <div class="c"><small>Marge</small><span class="num ${signClass(p)}">${formatPercent(ratioPercent(p, t.cost))}</span></div>
+        ${amount("Investi", t.cost, "", fm ? `<small class="fm" title="${esc(formatKamas(fm))}">dont FM ${formatCompact(fm)}</small>` : "")}
+        ${amount("Prévu", t.expected)}
+        ${amount("Bénéfice", p, signClass(p))}
+        <div class="c"><small class="label">Marge</small><span class="num ${signClass(p)}">${formatPercent(ratioPercent(p, t.cost))}</span></div>
         <div class="row-actions">
           <button class="btn small primary" data-act="sell">Vendu</button>
           <button class="btn small" data-act="redo" title="Remplir le formulaire avec cette opération">Refaire</button>
@@ -96,8 +125,11 @@ export function createOpenView({ actions, openEditor, redo }) {
           <div class="field"><label for="s-price">Vendu à</label><input type="text" id="s-price" class="kamas" value="${esc(sale.price)}"></div>
           <div class="field"><label for="s-date">Le</label><input type="date" id="s-date" value="${esc(sale.date)}"></div>
           <div class="field"><label for="s-tax">Taxe HDV</label><select id="s-tax" title="${esc(TAX_HINT)}">${taxOptions(sale.tax)}</select></div>
-          <button class="btn primary" data-act="sell-ok">Confirmer</button>
-          <button class="btn" data-act="sell-cancel">Annuler</button>
+          <div class="sell-foot">
+            <div class="preview"><span>Bénéfice</span>${saleProfit(t)}</div>
+            <button class="btn primary" data-act="sell-ok">Confirmer</button>
+            <button class="btn" data-act="sell-cancel">Annuler</button>
+          </div>
         </div>`
             : ""
         }
@@ -151,13 +183,25 @@ export function createOpenView({ actions, openEditor, redo }) {
         const date = sale?.date || todayIso();
         const tax = sale?.tax ?? trade;
         const qty = Number(sale?.qty ?? lotSize(trade));
-        runAction(button, async () => {
-          const sold = await actions.sell(trade, price, date, tax, qty);
-          sale = null;
-          render(); // the rest of a lot is still listed, under the same id: close its form
-          const part = qty < lotSize(trade) ? ` (${qty} sur ${lotSize(trade)})` : "";
-          toast(`${trade.item} vendu${part} : ${formatPercent(ratioPercent(profit(sold), sold.cost))}`);
-        });
+        const inputs = { soldPrice: $("#s-price", root), soldDate: $("#s-date", root), qty: $("#s-qty", root) };
+        runAction(
+          button,
+          async () => {
+            const sold = await actions.sell(trade, price, date, tax, qty);
+            sale = null;
+            render(); // the rest of a lot is still listed, under the same id: close its form
+            const part = qty < lotSize(trade) ? ` (${qty} sur ${lotSize(trade)})` : "";
+            toast(`${trade.item} vendu${part} : ${formatPercent(ratioPercent(profit(sold), sold.cost))}`, UNDO_MS, {
+              label: "Annuler",
+              onClick: () =>
+                actions.undoSale(trade, sold).then(
+                  () => toast(`${trade.item} remis en vente`),
+                  (error) => toast(error.message),
+                ),
+            });
+          },
+          inputs,
+        );
         break;
       }
     }
@@ -171,6 +215,9 @@ export function createOpenView({ actions, openEditor, redo }) {
     else if (target.id === "s-price") sale.price = target.value;
     else if (target.id === "s-date") sale.date = target.value;
     else if (target.id === "s-tax") sale.tax = taxFromChoice(target.value);
+    const trade = current.trades.find((t) => t.id === sale?.id);
+    const shown = $("#s-profit", root);
+    if (trade && shown) shown.outerHTML = saleProfit(trade);
   }
 
   /**

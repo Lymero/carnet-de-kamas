@@ -26,6 +26,7 @@ import { mountEntryForm } from "./ui/entry-form.js";
 import { mountPurchaseImport } from "./ui/purchase-import.js";
 import { enableKamasFields } from "./ui/kamas-field.js";
 import { renderSummary } from "./ui/summary.js";
+import { mountThemeButton } from "./ui/theme.js";
 import { offerUpdate } from "./ui/update-notice.js";
 import { createAnalysisView } from "./ui/views/analysis.js";
 import { createHistoryView } from "./ui/views/history.js";
@@ -68,6 +69,7 @@ async function hasLocalServer() {
 }
 
 async function start() {
+  mountThemeButton($("#theme"));
   const els = {
     status: $("#status"),
     summary: $("#kpis"),

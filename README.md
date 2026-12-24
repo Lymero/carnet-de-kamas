@@ -101,10 +101,17 @@ can edit: _à vérifier_ marks an unsure reading, _manquante ?_ a line the reade
 _doublon ?_ a probable repeat. _Utiliser_ puts the corrected sum in the field. Typing
 another investment or adding the trade forgets the screenshots.
 
-**Record a sale.** _En cours_ → _Vendu_ → confirm the real price and date.
+**Record a sale.** _En cours_ → _Vendu_ → confirm the real price and date. The profit, after tax,
+shows before you confirm, and _Annuler_ in the message that follows puts the item back for sale.
 
 **Fix or delete.** Click any row to edit it. After a delete, _Annuler_ in the message puts the trade back. Leaving the
-sale date empty means "unknown".
+sale date empty means "unknown". Typing a sale price or date ticks _Vendu_ for you.
+
+**Read the totals.** Under _Historique_, the sold trades and the ones still for sale have a line of
+totals each: what you earned, and in grey, what you plan to.
+
+**Light or dark.** The app follows your system's theme until you use the button at the top right.
+Going back to the system's theme with it makes the app follow the system again.
 
 **Do it again.** _Refaire_ on an _En cours_ row (↻ in _Historique_) fills the form from that
 trade: same item, type, planned price and tax, dated today. A craft keeps its number of crafts

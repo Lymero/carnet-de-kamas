@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **See the profit before confirming a sale**: the _Vendu_ form shows it, after tax, as you type the
+  price, the quantity or the tax. After the sale, _Annuler_ in the message puts the item back for
+  sale, including when only part of a lot was sold.
+- **Light / dark button** at the top right. The app still follows the system's theme until you use it.
+- **Profit in kamas in _En cours_**, next to the margin; the list can be sorted by it.
+- **Refused fields are outlined in red**, and the first one is selected, in every form.
+
+### Changed
+
+- **_Ajouter_ stays in view**: with a long recipe open, the fields of the form scroll while the
+  expected profit and the button stay at the bottom.
+- **Tighter _En cours_ list**: one header over the columns instead of labels on every row, so about
+  ten items fit in the window instead of seven. Click a header to sort.
+- **Real and planned profit are apart in _Historique_**: trades still for sale show their planned
+  sale and profit in grey, and have their own line of totals. The headers and totals stay in view
+  while you scroll.
+
+### Fixed
+
+- **A sale price typed in the edit dialog is no longer lost** when _Vendu_ is not ticked: typing a
+  sale price or date ticks it. Unticking it empties both.
+
 ## 3.5.0 (2026-12-23)
 
 ### Added

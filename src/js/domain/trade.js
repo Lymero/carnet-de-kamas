@@ -101,29 +101,40 @@ function normalizeRecipe(raw) {
   return lines.length ? lines : null;
 }
 
+/** @typedef {{field: keyof Trade, message: string}} TradeProblem  `message` is user-facing (French) */
+
 /**
- * Checks a trade before it is written. Returns user-facing messages (French).
+ * Checks a trade before it is written: what is wrong, and in which field.
+ * @param {Partial<Trade>} t
+ * @returns {TradeProblem[]} empty when valid
+ */
+export function tradeProblems(t) {
+  /** @type {TradeProblem[]} */
+  const problems = [];
+  const add = (/** @type {keyof Trade} */ field, /** @type {string} */ message) => problems.push({ field, message });
+  const item = typeof t.item === "string" ? t.item.trim() : "";
+  if (!item) add("item", "Indique le nom de l'objet.");
+  else if (item.length > ITEM_NAME_MAX) add("item", `Nom trop long (${ITEM_NAME_MAX} caractères au plus).`);
+  if (!isIsoDate(t.date)) add("date", "Date invalide.");
+  if (!Object.values(CATEGORY).includes(t.cat)) add("cat", "Type inconnu.");
+  if (!isKamas(t.cost)) add("cost", "Investissement illisible : écris par ex. 1.8m ou 1 800 000.");
+  if (!isKamas(t.expected)) add("expected", "Vente prévue illisible : écris par ex. 2.6m.");
+  if (t.sold && !isKamas(t.soldPrice)) add("soldPrice", "Prix de vente illisible.");
+  if (t.qty != null && !isLotSize(t.qty)) add("qty", `Quantité invalide : de 1 à ${LOT_MAX}.`);
+  if (t.hdvTax != null && !TAX_RATES.includes(t.hdvTax)) add("hdvTax", "Taxe HDV invalide.");
+  if (t.soldDate != null && !isIsoDate(t.soldDate)) add("soldDate", "Date de vente invalide.");
+  else if (t.soldDate && isIsoDate(t.date) && t.soldDate < t.date) {
+    add("soldDate", "La date de vente est avant la date de l'opération.");
+  }
+  return problems;
+}
+
+/**
+ * The messages of `tradeProblems`, for callers that don't point at a field.
  * @param {Partial<Trade>} t
  * @returns {string[]} empty when valid
  */
-export function validateTrade(t) {
-  const errors = [];
-  const item = typeof t.item === "string" ? t.item.trim() : "";
-  if (!item) errors.push("Indique le nom de l'objet.");
-  else if (item.length > ITEM_NAME_MAX) errors.push(`Nom trop long (${ITEM_NAME_MAX} caractères au plus).`);
-  if (!isIsoDate(t.date)) errors.push("Date invalide.");
-  if (!Object.values(CATEGORY).includes(t.cat)) errors.push("Type inconnu.");
-  if (!isKamas(t.cost)) errors.push("Investissement illisible : écris par ex. 1.8m ou 1 800 000.");
-  if (!isKamas(t.expected)) errors.push("Vente prévue illisible : écris par ex. 2.6m.");
-  if (t.sold && !isKamas(t.soldPrice)) errors.push("Prix de vente illisible.");
-  if (t.qty != null && !isLotSize(t.qty)) errors.push(`Quantité invalide : de 1 à ${LOT_MAX}.`);
-  if (t.hdvTax != null && !TAX_RATES.includes(t.hdvTax)) errors.push("Taxe HDV invalide.");
-  if (t.soldDate != null && !isIsoDate(t.soldDate)) errors.push("Date de vente invalide.");
-  else if (t.soldDate && isIsoDate(t.date) && t.soldDate < t.date) {
-    errors.push("La date de vente est avant la date de l'opération.");
-  }
-  return errors;
-}
+export const validateTrade = (t) => tradeProblems(t).map((problem) => problem.message);
 
 /**
  * Price used for profit: the real sale price once sold, the planned price before.

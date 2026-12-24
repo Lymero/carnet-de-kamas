@@ -233,12 +233,37 @@ header.top h1 {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* In view while the list scrolls. A form taller than the window (a long recipe) scrolls its
+   fields; the profit and Ajouter stay at the bottom of the form, or of the window. */
 .form {
-  padding: 16px;
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
   position: sticky;
   top: 12px;
+  max-height: calc(100vh - 24px);
+}
+.form-body {
+  padding: 16px 16px 4px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.form-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 16px 16px;
+  display: grid;
+  gap: 12px;
+  flex: none;
+  background: var(--surface);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+/* A field reached with Tab stops above the footer rather than behind it. */
+.form-body :is(input, select, button, summary) {
+  scroll-margin-bottom: 124px;
 }
 .icon-btn {
   display: inline-grid;
@@ -251,6 +276,10 @@ header.top h1 {
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
+}
+/* Light / dark (ui/theme.js), level with the title's text. */
+#theme {
+  align-self: center;
 }
 .icon-btn:hover {
   color: var(--ink);
@@ -307,6 +336,16 @@ textarea {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+/* A field refused on saving (ui/dom.js), until it is typed in again. */
+[aria-invalid="true"],
+.recipe input[aria-invalid="true"] {
+  border-color: var(--bad);
+  outline: 1px solid var(--bad);
+  outline-offset: 0;
+}
+[aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--bad);
 }
 input.kamas {
   text-align: right;
@@ -575,6 +614,7 @@ input.kamas {
   margin-left: 4px;
 }
 .view {
+  container: view / inline-size;
   padding: 14px;
   display: grid;
   /* One column no wider than the card, so tables scroll inside .scroll instead of widening the page. */
@@ -766,6 +806,38 @@ table.grid tfoot td {
   font-weight: 600;
   border-bottom: 0;
 }
+/* Planned amounts (still for sale): not results yet, so no green or red. */
+table.grid td.planned,
+table.grid tfoot tr.planned td {
+  color: var(--muted);
+}
+table.grid tfoot tr.planned td {
+  font-weight: 500;
+}
+/* Historique: the headers and totals stay in view while the page scrolls. Only when the card is
+   wide enough for the whole table, since a box that scrolls sideways would hold them back. */
+@container view (min-width: 760px) {
+  .scroll.pinned {
+    overflow: visible;
+  }
+  .pinned thead,
+  .pinned tfoot {
+    position: sticky;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .pinned thead {
+    top: 0;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .pinned tfoot {
+    bottom: 0;
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+  .pinned tbody tr {
+    scroll-margin: 40px 0 84px;
+  }
+}
 .pill {
   display: inline-block;
   font-size: 12px;
@@ -829,34 +901,47 @@ table.grid tfoot td {
   margin-top: 12px;
 }
 
+/* En cours: the header and the rows share these columns, so the amounts line up under their label. */
+.open {
+  display: grid;
+  /* Room for the date, the type and "NN j en vente" on one line, whatever the type. */
+  grid-template-columns: minmax(16rem, 1fr) repeat(4, auto) auto;
+  gap: 4px 22px;
+}
+.open-sort,
+.open-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  /* The side borders are part of both, to line up. */
+  border: 1px solid transparent;
+  border-left-width: 4px;
+}
 .open-sort {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 14px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  padding: 0 12px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--muted);
+  white-space: nowrap;
+}
+.open-sort .it {
+  display: flex;
+  gap: 14px;
+}
+.open-sort > .th-btn {
+  text-align: right;
 }
 .open-sort .on {
   color: var(--ink);
 }
-.open {
-  display: grid;
-  gap: 8px;
-}
 .open-row {
-  display: grid;
-  /* Room for the date, the type and "NN j en vente" on one line, whatever the type. */
-  grid-template-columns: minmax(17rem, 1.6fr) repeat(3, minmax(0, 1fr)) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
+  padding: 5px 12px;
+  border-color: var(--line);
+  border-left-color: var(--accent);
   border-radius: 6px;
-  border-left: 4px solid var(--accent);
-}
-.open-row {
   cursor: pointer;
 }
 .open-row:hover {
@@ -869,8 +954,14 @@ table.grid tfoot td {
 .open-row .sell {
   cursor: auto;
 }
+.open-row .it {
+  min-width: 0;
+}
 .open-row .it b {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .open-row .it small,
 .open-row .c small {
@@ -884,8 +975,12 @@ table.grid tfoot td {
   gap: 5px;
   white-space: nowrap;
 }
+.open-row .it .pill {
+  line-height: 1.3;
+}
 .open-row .c {
   text-align: right;
+  white-space: nowrap;
   /* Top-aligned so the amounts stay on one line when Investi has a "dont FM" line below. */
   align-self: start;
 }
@@ -895,13 +990,27 @@ table.grid tfoot td {
   gap: 8px;
   flex-wrap: wrap;
   align-items: end;
+  margin-top: 4px;
   padding-top: 6px;
   border-top: 1px solid var(--line);
 }
 .sell .field {
+  flex: 1;
   min-width: 140px;
 }
+/* The profit the sale would make, then the buttons, under the fields. */
+.sell-foot {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sell-foot .preview {
+  flex: 1;
+  min-width: 220px;
+}
 .sell .field.qty {
+  flex: none;
   min-width: 0;
 }
 .sell .of {
@@ -917,6 +1026,55 @@ table.grid tfoot td {
 .grid .obj .lot {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* The header above labels the amounts: only screen readers need these. */
+.open-row .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* No room for the columns: each row stacks its amounts, with their labels. */
+@container view (max-width: 719px) {
+  .open {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .open-sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-inline: 0;
+    border: 0;
+  }
+  .open-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 10px;
+    padding-block: 10px;
+  }
+  .open-row .it {
+    grid-column: 1 / 3;
+  }
+  .open-row .row-actions {
+    grid-area: 1 / 3 / auto / -1;
+  }
+  .open-row .label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+@container view (max-width: 420px) {
+  .open-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .open-row .it,
+  .open-row .row-actions {
+    grid-area: auto / 1 / auto / -1;
+  }
 }
 
 .split {
@@ -1175,6 +1333,7 @@ textarea {
   }
   .form {
     position: static;
+    max-height: none;
   }
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1195,12 +1354,6 @@ textarea {
   }
   .wrap {
     padding: 12px 16px 40px;
-  }
-  .open-row {
-    grid-template-columns: 1fr 1fr;
-  }
-  .open-row .it {
-    grid-column: 1 / -1;
   }
   .split {
     grid-template-columns: 1fr;
