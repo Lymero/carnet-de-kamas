@@ -1,18 +1,19 @@
 /**
  * @file "En cours" view: items listed for sale, newest first unless sorted otherwise,
- * with an inline "mark as sold" form. Clicking a row (outside its buttons and the
- * sale form) opens the editor.
+ * with an inline "mark as sold" form and, in its place, the item's FM sessions (ui/fm-panel.js).
+ * Clicking a row (outside its buttons and these panels) opens the editor.
  *
  * View contract (shared by all views, see docs/ARCHITECTURE.md):
  *   mount(el)      called when the view becomes visible; binds events once
  *   update(state)  called on every state change while visible
  *
- * The sale form's typed values live in `sale`, not only in the DOM, so a
+ * The values typed live in `sale` and `forge`, not only in the DOM, so a
  * re-render caused by a live update keeps what the player is typing.
  */
 
 import { SLOW_SALE_DAYS } from "../../config.js";
 import { daysBetween, formatShortDate, todayIso } from "../../domain/dates.js";
+import { fmSessions } from "../../domain/fm.js";
 import {
   evaluateKamas,
   formatCompact,
@@ -26,6 +27,7 @@ import { fmCost } from "../../domain/stats.js";
 import { normalize } from "../../domain/text.js";
 import { dateOrder, isOpen, lotSize, profit, splitSale, withTax } from "../../domain/trade.js";
 import { $, closest, esc, renderKeepingFocus, runAction, toast, UNDO_MS } from "../dom.js";
+import { fmPanel, newFmDraft, readFmField, refreshFmPanel, sessionCost } from "../fm-panel.js";
 import { TAX_HINT, taxFromChoice, taxOptions } from "../hdv-tax.js";
 import { categoryPill } from "../pills.js";
 import { nextSort, sortButton, sortRows } from "../sort.js";
@@ -64,6 +66,8 @@ export function createOpenView({ actions, openEditor, redo }) {
   /** The open sale form: which trade, and what has been typed so far. */
   let sale =
     /** @type {{id: string, price: string, date: string, tax: import("../hdv-tax.js").Tax, qty: string}|null} */ (null);
+  /** The FM session being typed. One panel is open at a time: this one or the sale form. */
+  let forge = /** @type {import("../fm-panel.js").FmDraft|null} */ (null);
   /** Survives switching tabs. */
   let sort = { key: "date", dir: -1 };
 
@@ -85,6 +89,7 @@ export function createOpenView({ actions, openEditor, redo }) {
       dateOrder(b).localeCompare(dateOrder(a)),
     );
     if (sale && !open.some((t) => t.id === sale?.id)) sale = null; // sold or deleted meanwhile
+    if (forge && !open.some((t) => t.id === forge?.id)) forge = null;
     if (!open.length) {
       root.innerHTML = `<div class="empty">Rien en vente pour l'instant.<br>Ajoute un craft ou un achat à gauche : il apparaîtra ici jusqu'à ce que tu le marques vendu.</div>`;
       return;
@@ -112,6 +117,7 @@ export function createOpenView({ actions, openEditor, redo }) {
         <div class="c"><small class="label">Marge</small><span class="num ${signClass(p)}">${formatPercent(ratioPercent(p, t.cost))}</span></div>
         <div class="row-actions">
           <button class="btn small primary" data-act="sell">Vendu</button>
+          <button class="btn small" data-act="fm" title="Sessions de FM" aria-expanded="${forge?.id === t.id}">FM</button>
           <button class="btn small" data-act="redo" title="Remplir le formulaire avec cette opération">Refaire</button>
         </div>
         ${
@@ -132,10 +138,23 @@ export function createOpenView({ actions, openEditor, redo }) {
           </div>
         </div>`
             : ""
-        }
+        }${forge?.id === t.id ? fmPanel(t, forge) : ""}
       </div>`;
       })
       .join("")}</div>`;
+  }
+
+  /** @param {string} id @param {string} act */
+  function focusButton(id, act) {
+    /** @type {HTMLElement|null} */ ($(`[data-id="${CSS.escape(id)}"] [data-act="${act}"]`, root))?.focus();
+  }
+
+  /** Closes the FM sessions, back to the button that opened them. */
+  function closeForge() {
+    const id = forge?.id;
+    forge = null;
+    render();
+    if (id) focusButton(id, "fm");
   }
 
   /** @param {MouseEvent} e */
@@ -155,11 +174,12 @@ export function createOpenView({ actions, openEditor, redo }) {
     if (!trade) return;
     if (!button) {
       // A click on the row itself edits it; clicks inside the sale form stay there.
-      if (!closest(e, ".sell")) openEditor(trade);
+      if (!closest(e, ".sell, .forge")) openEditor(trade);
       return;
     }
     switch (button.dataset.act) {
       case "sell":
+        forge = null;
         sale = {
           id: trade.id,
           price: formatKamas(trade.expected),
@@ -173,8 +193,52 @@ export function createOpenView({ actions, openEditor, redo }) {
       case "sell-cancel":
         sale = null;
         render();
-        /** @type {HTMLElement|null} */ ($(`[data-id="${CSS.escape(trade.id)}"] [data-act="sell"]`, root))?.focus();
+        focusButton(trade.id, "sell");
         break;
+      case "fm":
+        if (forge?.id === trade.id) {
+          closeForge();
+          break;
+        }
+        sale = null;
+        forge = newFmDraft(trade);
+        render();
+        $("#m-cost", root)?.focus();
+        break;
+      case "fm-close":
+        closeForge();
+        break;
+      case "fm-add": {
+        if (!forge) return;
+        const session = { date: forge.date, amount: sessionCost(forge) };
+        const inputs = { runes: $("#m-cost", root), fmSessions: $("#m-date", root) };
+        runAction(
+          button,
+          async () => {
+            const { runes } = await actions.addFmSession(trade.id, session);
+            closeForge();
+            toast(`${trade.item} : session ajoutée, FM ${formatKamas(runes)}`);
+          },
+          inputs,
+        );
+        break;
+      }
+      case "fm-remove": {
+        const session = fmSessions(trade)[Number(button.dataset.session)];
+        runAction(button, async () => {
+          await actions.removeFmSession(trade.id, session);
+          $("#m-cost", root)?.focus();
+          toast(`Session du ${formatShortDate(session.date)} supprimée`, UNDO_MS, {
+            label: "Annuler",
+            onClick: () =>
+              actions.addFmSession(trade.id, session).then(
+                () => toast("Session remise"),
+                (error) => toast(error.message),
+              ),
+          });
+        });
+        break;
+      }
       case "redo":
         redo(trade);
         break;
@@ -210,6 +274,11 @@ export function createOpenView({ actions, openEditor, redo }) {
   /** @param {Event} e */
   function onInput(e) {
     const target = /** @type {HTMLInputElement} */ (e.target);
+    const forged = forge && current.trades.find((t) => t.id === forge?.id);
+    if (forge && forged) {
+      readFmField(forge, target);
+      refreshFmPanel(root, forged, forge);
+    }
     if (!sale) return;
     if (target.id === "s-qty") setQuantity(target.value);
     else if (target.id === "s-price") sale.price = target.value;
@@ -249,24 +318,35 @@ export function createOpenView({ actions, openEditor, redo }) {
     const target = /** @type {HTMLElement} */ (e.target);
     if (e.key === "Enter" && ["s-price", "s-qty"].includes(target.id)) {
       /** @type {HTMLElement|null} */ ($('[data-act="sell-ok"]', root))?.click();
+    } else if (e.key === "Enter" && target.matches(".forge input.kamas")) {
+      e.preventDefault(); // otherwise the same Enter presses the FM button, focused once it is added
+      /** @type {HTMLElement|null} */ ($('[data-act="fm-add"]', root))?.click();
     } else if (e.key === "Enter" && target.matches(".open-row")) {
       e.preventDefault(); // otherwise the same Enter submits the editor that just opened
       target.click();
     }
   }
 
+  /** The calculator folded or unfolded: kept for the next render. @param {Event} e */
+  function onToggle(e) {
+    if (forge) forge.calcOpen = /** @type {HTMLDetailsElement} */ (e.target).open;
+  }
+
   return {
     mount(el) {
       root = el;
       sale = null;
+      forge = null;
       root.addEventListener("click", onClick);
       root.addEventListener("input", onInput);
       root.addEventListener("keydown", onKeydown);
+      root.addEventListener("toggle", onToggle, true); // it does not bubble
     },
     unmount() {
       root.removeEventListener("click", onClick);
       root.removeEventListener("input", onInput);
       root.removeEventListener("keydown", onKeydown);
+      root.removeEventListener("toggle", onToggle, true);
     },
     update(state) {
       current = state;

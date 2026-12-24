@@ -13,6 +13,7 @@ import { ActionError } from "../actions.js";
 import { CATEGORY, LOT_MAX } from "../config.js";
 import { recipeCost } from "../data/catalog.js";
 import { formatShortDate, todayIso } from "../domain/dates.js";
+import { balanceSpent } from "../domain/fm.js";
 import { evaluateKamas, formatKamas, formatPercent, isKamas, ratioPercent, signClass } from "../domain/kamas.js";
 import { itemHistory } from "../domain/stats.js";
 import { normalize, plural } from "../domain/text.js";
@@ -89,7 +90,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
      * Kamas and rune value held before and after forging (kb, rb, ka, ra). When a "before" and an
      * "after" are set, what was spent, (kb + rb) − (ka + ra), is the FM cost of the whole operation:
      * it replaces the FM cost typed, and the ingredients still count on top.
-     * @type {Partial<Record<"kb"|"rb"|"ka"|"ra", number>>}
+     * @type {import("../domain/fm.js").FmBalance}
      */
     balance: {},
     /** Number of crafts: multiplies the ingredient quantities. Unit prices stay per unit; FM is a total. */
@@ -108,18 +109,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   let prefilled = {};
 
   const priceOf = (id) => (id in draft.unitPrices ? (draft.unitPrices[id] ?? undefined) : state.get().prices[id]);
-  /**
-   * Kamas spent on forgemagie, read from the balance before and after: (kamas + runes before) −
-   * (kamas + runes after). Null while a side is empty; negative when "after" is higher.
-   */
-  const balanceUsed = () => {
-    const { kb, rb, ka, ra } = draft.balance;
-    if ((kb == null && rb == null) || (ka == null && ra == null)) return null;
-    return (kb ?? 0) + (rb ?? 0) - (ka ?? 0) - (ra ?? 0);
-  };
   /** FM cost once the balance gives a usable amount; null otherwise (the cost typed counts then). */
   const balanceFm = () => {
-    const used = balanceUsed();
+    const used = balanceSpent(draft.balance);
     return used != null && used >= 0 ? used : null;
   };
   /** FM cost of the whole operation: from the balance when set, else the cost typed. */
@@ -145,7 +137,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   }
   /** What the balance gives: the amount (or the "after is higher" warning) and the subtraction. */
   const balanceSummary = () => {
-    const used = balanceUsed();
+    const used = balanceSpent(draft.balance);
     if (used == null) return { text: "—", calc: "", cls: "muted" };
     const { kb = 0, rb = 0, ka = 0, ra = 0 } = draft.balance;
     const calc = `(${formatKamas(kb)} + ${formatKamas(rb)}) − (${formatKamas(ka)} + ${formatKamas(ra)})`;

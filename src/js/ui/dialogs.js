@@ -6,7 +6,8 @@
 
 import { CATEGORY, CATEGORY_LABEL } from "../config.js";
 import { ImportError } from "../actions.js";
-import { todayIso } from "../domain/dates.js";
+import { formatShortDate, todayIso } from "../domain/dates.js";
+import { fmSessions } from "../domain/fm.js";
 import { evaluateKamas, formatCompact, formatKamas } from "../domain/kamas.js";
 import { parseSheetPaste, withoutDuplicates } from "../domain/sheet-io.js";
 import { plural } from "../domain/text.js";
@@ -48,6 +49,11 @@ export function createDialogs(dialog, { state, actions }) {
   /** @param {Trade} trade */
   function openEditor(trade) {
     const { catalog } = state.get();
+    const sessions = fmSessions(trade);
+    const forged =
+      sessions.length > 1
+        ? ` (${sessions.map((s) => `${formatCompact(s.amount)} le ${esc(formatShortDate(s.date))}`).join(", ")})`
+        : "";
     const recipe =
       isCraft(trade) && trade.recipe?.length
         ? `<div class="hint">Recette enregistrée : ${trade.recipe
@@ -55,9 +61,9 @@ export function createDialogs(dialog, { state, actions }) {
               ([id, qty, price]) =>
                 `${esc(qty)}× ${esc(catalog.ingredientName(id))}${price != null ? ` à ${formatCompact(price)}` : ""}`,
             )
-            .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}` : ""}</div>`
+            .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}${forged}` : ""}</div>`
         : trade.runes
-          ? `<div class="hint">dont FM ${formatCompact(trade.runes)}</div>`
+          ? `<div class="hint">dont FM ${formatCompact(trade.runes)}${forged}</div>`
           : "";
     show(
       `

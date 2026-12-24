@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 3.7.0 (2026-12-24)
+
+### Added
+
+- **Forge an item in several sessions**: the _FM_ button on an _En cours_ row lists its FM sessions and
+  adds one, with its own date and its own cost or before / after calculation. The item's FM,
+  investment and profit follow. FM already recorded counts as the first session, and existing trades
+  keep their figures.
 
 ### Fixed
 

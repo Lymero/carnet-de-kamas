@@ -52,7 +52,7 @@ flowchart TD
   store --> domain
   store --> datafile[data/data-file.js<br/>the data file's rules]
   catalog[data/catalog.js<br/>items · recipes · search] --> state
-  domain[domain/<br/>trade · kamas · dates · stats · sheet-io · text<br/><i>pure</i>]
+  domain[domain/<br/>trade · fm · kamas · dates · stats · sheet-io · text<br/><i>pure</i>]
 ```
 
 | Layer                    | Depends on                          | Must not                          |
@@ -83,8 +83,8 @@ they are typed. Their writes merge only the changed prices, so a save made befor
 prices have loaded never erases others.
 
 Live updates (another browser tab, for the local server) can re-render the mounted view at any
-moment, so views never keep user input only in the DOM: the sale form keeps its typed values in
-the view (`open.js`), `renderKeepingFocus` restores focus and caret after a re-render, and the
+moment, so views never keep user input only in the DOM: the sale form and the FM sessions keep their
+typed values in the view (`open.js`), `renderKeepingFocus` restores focus and caret after a re-render, and the
 history toolbar is not rebuilt while one of its controls has focus.
 
 ## Modules
@@ -96,6 +96,8 @@ history toolbar is not rebuilt while one of its controls has focus.
   auction tax is applied in one place. `normalizeTrade` tolerates old documents and treats
   stored data as untrusted: every field the UI renders is type- and shape-checked (malformed
   recipe lines are dropped), on top of escaping at render time.
+- `fm.js`: what forging cost, from the kamas and runes held before and after (`balanceSpent`), and the
+  FM sessions of a trade (`fmSessions`, `withFmSessions`), whose sum is its `runes`.
 - `kamas.js`: forgiving amount parser and formatters (`1.8m`, `1,850,000.00`, `1 850 000`), and
   `evaluateKamas`, a small recursive-descent calculator (`1.2m + 350k`, `3 x 450k`) used by
   every kamas field the player types in; no `eval`. Imports keep using `parseKamas`.
@@ -135,7 +137,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 ### Application
 
 - `state.js`: `createState` returns `{ get, set, subscribe }`; `set` reports which keys changed.
-- `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `removeTrade`, `importDrafts`,
+- `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `addFmSession`, `removeFmSession`, `removeTrade`, `importDrafts`,
   `rememberPrices`. Failures throw `ActionError` whose message is ready to show, with the trade
   fields refused (`fields`, from `tradeProblems`) so the UI can point at them. `undoSale` refuses when
   the trade was changed since the sale; an import that stops part-way
@@ -150,6 +152,8 @@ history toolbar is not rebuilt while one of its controls has focus.
   box keeps focus while typing; the month list is refreshed when no toolbar control has focus.
 - `entry-form.js` keeps the in-progress draft (category, purchase price, recipe unit prices, whether the cost
   follows the recipe) locally; it is not app state because nothing else needs it.
+- `fm-panel.js`: the FM sessions opened under an _En cours_ row, and the form for a new one. The view
+  (`open.js`) owns the draft and calls the actions.
 - `dialogs.js` uses the native `<dialog>` (content is a `<form>`, so Enter saves; titled by
   `#dlg-title`): edit, import, and copy-by-hand when the clipboard is blocked. Deletion is a
   two-step button rather than a `window.confirm` pop-up.

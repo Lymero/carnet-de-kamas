@@ -7,6 +7,7 @@
 
 import { CATEGORY, HDV_TAX, ITEM_NAME_MAX, LOT_MAX, PRICE_CHANGE_TAX, SCHEMA_VERSION } from "../config.js";
 import { isIsoDate } from "./dates.js";
+import { normalizeFmSessions, splitFmSessions } from "./fm.js";
 import { isKamas } from "./kamas.js";
 
 /**
@@ -32,6 +33,8 @@ import { isKamas } from "./kamas.js";
  *                                  the one it sold at, which is taxed too. Only with the listing tax.
  * @property {RecipeLine[]} [recipe] Ingredient breakdown, for crafts priced with the recipe helper.
  * @property {number} [runes]       Kamas spent on runes / forgemagie, part of `cost`.
+ * @property {import("./fm.js").FmSession[]} [fmSessions] How `runes` was spent, one entry per
+ *                                  sitting, when sessions were added; they add up to `runes`.
  * @property {number} [qty]         Number of items in the lot (×10 crafts), when more than one.
  *                                  `cost`, `expected`, `runes` and `soldPrice` are for the whole lot.
  * @property {string} [source]      Where the row came from: "sheet" for imported rows.
@@ -73,6 +76,9 @@ export function normalizeTrade(id, raw = {}) {
   if (recipe) trade.recipe = recipe;
   else delete trade.recipe;
   if (typeof raw.runes !== "number" || !Number.isFinite(raw.runes)) delete trade.runes;
+  const sessions = normalizeFmSessions(raw.fmSessions, trade.runes);
+  if (sessions) trade.fmSessions = sessions;
+  else delete trade.fmSessions;
   if (typeof raw.source !== "string") delete trade.source;
   if (raw.repriced !== true || trade.hdvTax !== HDV_TAX.LISTING) delete trade.repriced;
   if (!isLotSize(raw.qty) || raw.qty === 1) delete trade.qty;
@@ -250,6 +256,7 @@ export function splitSale(t, quantity, price, dateIso, soldId) {
     piece.cost = part === 0 ? share(t.cost) : t.cost - share(t.cost);
     piece.expected = part === 0 ? share(t.expected) : t.expected - share(t.expected);
     if (t.runes != null) piece.runes = part === 0 ? share(t.runes) : t.runes - share(t.runes);
+    if (t.fmSessions) piece.fmSessions = splitFmSessions(t.fmSessions, share)[part];
     if (t.recipe) {
       piece.recipe = t.recipe.map(([id, q, unitPrice]) => {
         const soldQ = (q * quantity) / size;
