@@ -70,14 +70,14 @@ price you first listed at and _Vendu à_ the new one. On top of the 2 % of the f
 it costs 2 % of the new price, and raising it costs 2 % of the increase only. Trades recorded with
 the 1 % rate from before Dofus 3.8 keep it, and those recorded before this option have no tax.
 
-**Price a craft.** Pick a craftable item with type _Craft_ and enter unit prices in the list under
-_Recette_ (it starts folded, and says how many have no price yet): they fill the recipe's cost.
-Typing that cost by hand stops the auto-fill; _Utiliser le coût calculé_ turns it back on. To
-craft several at once, set _Quantité_ next to the item (e.g. 10): ingredient quantities, the
-recipe's cost and the planned sale are multiplied, while unit prices stay per unit.
+**Price a craft.** Pick a craftable item with type _Craft_ and enter unit prices in the list that
+_Recette_ opens (it says how many have no price yet): they fill the recipe's cost. Typing that
+cost by hand stops the auto-fill; _Utiliser le coût calculé_ turns it back on. To craft several at
+once, set _Quantité_ next to the item (e.g. 10): ingredient quantities, the recipe's cost and the
+planned sale are multiplied, while unit prices stay per unit.
 
 Forgemagie has its own _FM_ line, 0 unless you type its cost there, for the whole operation (it is
-not multiplied by _Quantité_), or unfold _Calculer avec avant / après_: your kamas and the value
+not multiplied by _Quantité_), or click _FM_ and fill _Avant_ / _Après_: your kamas and the value
 of your runes before and after forging. What you spent, (kamas + runes before) − (kamas + runes
 after), shown as you type, becomes the FM cost. The investment is the recipe's cost plus FM, shown
 under them. The FM cost recorded with each trade shows in _Historique_ (_dont FM_, part of

@@ -489,10 +489,10 @@ input.kamas {
 .sum-line label {
   font-weight: 500;
 }
-.sum-line input {
+.sum-line > input {
   font-weight: 600;
 }
-.sum-line input::placeholder {
+.sum-line > input::placeholder {
   font-weight: 400;
 }
 /* No FM: its 0 stays in the background. */
@@ -520,41 +520,71 @@ input.kamas {
 .lot-tag {
   color: var(--muted);
 }
-#recipeBox,
-#f-fm {
+.lot-tag:empty {
+  display: none;
+}
+/* A line that unfolds (ingredients, FM before / after): its name is the toggle, over the whole
+   left side, and what it opens comes under the line. The amount stays on top, on the right. */
+.sum-line > input {
+  grid-area: 1 / 2;
+  align-self: start;
+  z-index: 1;
+}
+.sum-line > :is(#recipeBox, .fold) {
+  grid-area: 1 / 1 / 2 / -1;
+}
+#recipeBox {
   display: grid;
   gap: 8px;
 }
+.sum-line:has(#recipeBox .fold) > label,
 #recipeBox:empty {
   display: none;
 }
-#f-balance.neg {
-  margin-left: 4px;
-  color: var(--bad);
-  font-size: 12px;
-}
 .fold summary {
-  width: fit-content;
-  color: var(--muted);
-  font-size: 13px;
+  width: calc(100% - 158px);
+  min-height: 40px;
+  margin-left: -6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  line-height: 1.3;
   cursor: pointer;
   list-style: none;
 }
 .fold summary:hover {
-  color: var(--ink);
+  background: var(--line);
 }
 .fold summary::-webkit-details-marker {
   display: none;
 }
-.fold summary::before {
-  content: "▸";
-  display: inline-block;
-  width: 14px;
-  transform-origin: 4px 52%;
+.fold-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+.fold-name::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 4px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
   transition: transform 0.15s;
 }
-.fold[open] summary::before {
-  transform: rotate(90deg);
+.fold[open] .fold-name::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+.fold summary small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#f-balance.neg {
+  color: var(--bad);
 }
 .fold table {
   width: 100%;

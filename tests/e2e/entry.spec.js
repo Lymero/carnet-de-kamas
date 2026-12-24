@@ -256,10 +256,29 @@ test("FM is 0 until typed, and adds up to the investment", async ({ page }) => {
   await expect(fm).toHaveValue("0");
 });
 
+test("Recette opens its ingredients, and its amount beside it can still be typed", async ({ page }) => {
+  await openApp(page);
+  await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+  const fold = page.locator('details[data-fold="ing"]');
+  await fold.getByText("Recette").click();
+  await expect(fold).toHaveJSProperty("open", true);
+  await expect(page.locator("[data-ing]").first()).toBeVisible();
+  await fold.getByText("Recette").click();
+  await expect(fold).toHaveJSProperty("open", false);
+  await page.locator("#f-cost").click();
+  await expect(page.locator("#f-cost")).toBeFocused();
+  await expect(fold).toHaveJSProperty("open", false);
+
+  // A bought item has no ingredients: nothing to open.
+  await page.click('#f-cat button[data-v="resale"]');
+  await expect(page.locator("label[for=f-cost]")).toBeVisible();
+  await expect(fold).toHaveCount(0);
+});
+
 test("the ingredients say how many have no price yet", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  const summary = page.locator('details[data-fold="ing"] summary');
+  const summary = page.locator('details[data-fold="ing"] summary small');
   const rows = await page.locator("[data-ing]").count();
   await expect(summary).toHaveText(`${rows} ingrédients · ${rows} sans prix`);
   await openRecipeFolds(page);

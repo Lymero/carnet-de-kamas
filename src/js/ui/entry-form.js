@@ -171,6 +171,7 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     draft.cat = cat;
     $$("button", el.cat).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cat)));
     el.costName.textContent = costName();
+    el.cost.setAttribute("aria-label", costName());
     if (buying() && !wasBuying) {
       if (!typed) el.cost.value = draft.bought;
     } else if (wasBuying && crafting() && draft.craftItem) {
@@ -286,9 +287,9 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
   // ----- recipe helper -----
   function renderRecipe() {
     const item = draft.craftItem;
-    syncLot();
     if (buying() || !item) {
       el.recipe.innerHTML = "";
+      syncLot();
       form.dispatchEvent(new Event("recipechange"));
       return;
     }
@@ -301,10 +302,14 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       })
       .join("");
     el.recipe.innerHTML = `<details class="fold" data-fold="ing"${draft.open ? " open" : ""}>
-      <summary>${plural(item.recipe.length, "ingrédient")}<span id="r-missing"></span></summary>
+      <summary>
+        <span class="fold-name">Recette<span class="lot-tag"></span></span>
+        <small>${plural(item.recipe.length, "ingrédient")}<span id="r-missing"></span></small>
+      </summary>
       <table><tbody>${rows}</tbody></table>
     </details>
     <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
+    syncLot();
     syncComputed();
     form.dispatchEvent(new Event("recipechange"));
   }

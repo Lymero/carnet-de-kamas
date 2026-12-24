@@ -92,17 +92,17 @@
             <!-- One sum, read from top to bottom: what the item cost, FM (often 0), then its sale. -->
             <div class="sum">
               <div class="sum-line">
-                <label for="f-cost"><span id="f-cost-name">Recette</span><span class="lot-tag"></span></label>
-                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" />
+                <label for="f-cost"><span id="f-cost-name">Recette</span></label>
+                <input type="text" id="f-cost" class="kamas" placeholder="1.8m" aria-label="Recette" />
+                <div id="recipeBox"></div>
               </div>
-              <div id="recipeBox"></div>
-              <div id="f-fm">
-                <div class="sum-line">
-                  <label for="f-runes">FM <span id="f-balance" hidden></span></label>
-                  <input type="text" class="kamas none" id="f-runes" value="0" />
-                </div>
+              <div class="sum-line" id="f-fm">
+                <input type="text" class="kamas none" id="f-runes" value="0" aria-label="Coût FM" />
                 <details class="fold">
-                  <summary>Calculer avec avant / après</summary>
+                  <summary>
+                    <span class="fold-name">FM</span>
+                    <small>Calcul avant / après <span id="f-balance" hidden></span></small>
+                  </summary>
                   <table class="bal">
                     <thead>
                       <tr>

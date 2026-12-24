@@ -18,7 +18,8 @@
   make the _Investissement_, and the planned sale comes under it. A craft outside the catalog can
   have FM too.
 - **_Quantité_ sits next to the item**, and _Captures_ at the top of the form, for both types.
-- **The ingredients say how many still have no price**, while they are folded.
+- **Click _Recette_ or _FM_ to open its details**: the ingredients, or the before / after calculator.
+  Closed, _Recette_ still says how many ingredients have no price.
 - **The cost of a craft is filled as soon as you pick the item**, from the ingredient prices
   remembered. The computed cost is only repeated when you typed another one.
 - **A cost is required even when there is FM**; type 0 for something that cost nothing.
