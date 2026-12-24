@@ -9,18 +9,23 @@
 
 import { describeStoreError } from "./data/store.js";
 import { isKamas } from "./domain/kamas.js";
-import { lotSize, newTradeId, splitSale, validateTrade, withTax } from "./domain/trade.js";
+import { lotSize, newTradeId, splitSale, tradeProblems, withTax } from "./domain/trade.js";
 
 /** @typedef {import("./domain/trade.js").Trade} Trade */
 /** @typedef {Omit<Trade, "id">} TradeDraft */
 
 /** Error whose message can be shown to the user as is. */
 export class ActionError extends Error {
-  /** @param {string} message @param {unknown} [cause] */
-  constructor(message, cause) {
+  /**
+   * @param {string} message
+   * @param {unknown} [cause]
+   * @param {(keyof Trade)[]} [fields]  the trade fields refused, so the UI can point at them
+   */
+  constructor(message, cause, fields = []) {
     super(message);
     this.name = "ActionError";
     this.cause = cause;
+    this.fields = fields;
   }
 }
 
@@ -34,14 +39,33 @@ export class ImportError extends ActionError {
   }
 }
 
+/** Throws the first problem's message, naming every field refused. @param {Partial<Trade>[]} trades */
+function check(...trades) {
+  const problems = trades.flatMap(tradeProblems);
+  if (!problems.length) return;
+  throw new ActionError(problems[0].message, undefined, [...new Set(problems.map((p) => p.field))]);
+}
+
+/** Fields that tell whether a trade was changed since a sale (see `undoSale`). */
+const SALE_FIELDS = /** @type {const} */ ([
+  "item",
+  "date",
+  "cat",
+  "cost",
+  "expected",
+  "sold",
+  "soldPrice",
+  "soldDate",
+  "qty",
+]);
+
 /**
  * @param {{store: import("./data/store.js").TradeStore, state: ReturnType<typeof import("./state.js").createState>}} deps
  */
 export function createActions({ store, state }) {
   /** Validates then saves; wraps storage errors. @param {Trade} trade */
   async function persist(trade) {
-    const errors = validateTrade(trade);
-    if (errors.length) throw new ActionError(errors[0]);
+    check(trade);
     try {
       await store.save(trade);
     } catch (error) {
@@ -131,13 +155,12 @@ export function createActions({ store, state }) {
    */
   async function sell(trade, price, dateIso, tax = trade, quantity = lotSize(trade)) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > lotSize(trade)) {
-      throw new ActionError(`Quantité vendue invalide : de 1 à ${lotSize(trade)}.`);
+      throw new ActionError(`Quantité vendue invalide : de 1 à ${lotSize(trade)}.`, undefined, ["qty"]);
     }
     const { sold, rest } = splitSale(withTax(trade, tax), quantity, price, dateIso, newTradeId());
     if (!rest) return persist(sold);
     // Check both halves before writing either, so a refused sale changes nothing.
-    const errors = [...validateTrade(sold), ...validateTrade(rest)];
-    if (errors.length) throw new ActionError(errors[0]);
+    check(sold, rest);
     // The sold part first: if the second write fails, it is taken back, so the lot is
     // never counted twice. The rest keeps the original tax, as it is not sold yet.
     await persist(sold);
@@ -150,6 +173,34 @@ export function createActions({ store, state }) {
     return sold;
   }
 
+  /**
+   * Takes back a sale just recorded with `sell`: the trade is for sale again as it was, whole
+   * lot included. Refused when the trade was changed since, so that no later edit is lost.
+   * @param {Trade} trade  as it was before the sale
+   * @param {Trade} sold   what `sell` returned
+   */
+  async function undoSale(trade, sold) {
+    const find = (/** @type {string} */ id) => state.get().trades.find((t) => t.id === id);
+    const same = (/** @type {Trade|undefined} */ now, /** @type {Trade} */ then) =>
+      Boolean(now) && SALE_FIELDS.every((field) => now[field] === then[field]);
+    const split = sold.id !== trade.id;
+    const rest = split
+      ? splitSale(trade, lotSize(sold), sold.soldPrice, sold.soldDate ?? trade.date, sold.id).rest
+      : null;
+    if (!same(find(sold.id), sold) || (rest && !same(find(rest.id), rest))) {
+      throw new ActionError("Cette vente a changé depuis : corrige-la dans l'Historique.");
+    }
+    await persist(trade);
+    if (!rest) return;
+    try {
+      await removeTrade(sold.id);
+    } catch (error) {
+      // Back to the split lot, so the items sold are never counted twice.
+      await store.save(rest).catch(() => {});
+      throw error;
+    }
+  }
+
   return {
     addTrade,
     /** Replaces a trade after editing. @param {Trade} trade */
@@ -157,6 +208,7 @@ export function createActions({ store, state }) {
     /** Puts back a deleted trade as it was (undo). @param {Trade} trade */
     restoreTrade: (trade) => persist(trade),
     sell,
+    undoSale,
     removeTrade,
     importDrafts,
     rememberPrices,

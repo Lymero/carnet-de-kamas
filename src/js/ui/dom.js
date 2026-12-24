@@ -30,6 +30,9 @@ export const $$ = (selector, root = document) => /** @type {HTMLElement[]} */ ([
  */
 export const closest = (event, selector) => /** @type {Element} */ (event.target).closest(selector);
 
+/** How long the "Annuler" button of a message stays, after a delete or a sale. */
+export const UNDO_MS = 8000;
+
 let toastTimer = 0;
 
 /**
@@ -92,12 +95,34 @@ export function renderKeepingFocus(root, render) {
 }
 
 /**
+ * Marks a field as refused (red border, announced as invalid) until it is typed in again.
+ * @param {HTMLElement} input
+ */
+export function markInvalid(input) {
+  input.setAttribute("aria-invalid", "true");
+  const clear = () => {
+    clearInvalid(input);
+    input.removeEventListener("input", clear);
+  };
+  input.addEventListener("input", clear);
+}
+
+/** @param {HTMLElement|null} input */
+export const clearInvalid = (input) => input?.removeAttribute("aria-invalid");
+
+/** The inputs of a form by trade field, for `runAction` to point at the ones refused.
+ * @typedef {Partial<Record<keyof import("../domain/trade.js").Trade, HTMLElement|null>>} FieldInputs */
+
+/**
  * Runs an async UI handler: disables `button` while it runs and shows any error as a toast.
+ * The inputs of the fields refused are marked, and the first one gets the focus.
  * @param {HTMLButtonElement|null} button
  * @param {() => Promise<void>} handler
+ * @param {FieldInputs} [inputs]
  */
-export async function runAction(button, handler) {
+export async function runAction(button, handler, inputs = {}) {
   if (button) button.disabled = true;
+  Object.values(inputs).forEach(clearInvalid);
   try {
     await handler();
   } catch (error) {
@@ -105,6 +130,9 @@ export async function runAction(button, handler) {
     // Anything else is a bug: show a generic message and log it for debugging.
     if (error instanceof ActionError) {
       toast(error.message);
+      const refused = error.fields.map((field) => inputs[field]).filter(Boolean);
+      refused.forEach(markInvalid);
+      refused[0]?.focus();
     } else {
       toast("Une erreur inattendue est survenue.");
       console.error(error);

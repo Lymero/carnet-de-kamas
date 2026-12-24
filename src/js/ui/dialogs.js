@@ -12,13 +12,10 @@ import { parseSheetPaste, withoutDuplicates } from "../domain/sheet-io.js";
 import { plural } from "../domain/text.js";
 import { isCraft, lotSize, withTax } from "../domain/trade.js";
 import { closeOnClickOutside } from "./dismiss.js";
-import { $, esc, runAction, toast } from "./dom.js";
+import { $, clearInvalid, esc, runAction, toast, UNDO_MS } from "./dom.js";
 import { TAX_HINT, taxFromChoice, taxOptions } from "./hdv-tax.js";
 
 /** @typedef {import("../domain/trade.js").Trade} Trade */
-
-/** How long the "Annuler" button stays after a delete. */
-const UNDO_MS = 8000;
 
 /**
  * @param {HTMLDialogElement} dialog
@@ -97,12 +94,29 @@ export function createDialogs(dialog, { state, actions }) {
 
     $("#e-cancel", body).onclick = () => dialog.close();
 
-    // Ticking "Vendu" fills in the usual answers: the planned price, today.
-    input("#e-sold").onchange = () => {
-      if (!input("#e-sold").checked) return;
-      if (!input("#e-sp").value.trim()) input("#e-sp").value = input("#e-exp").value;
-      if (!input("#e-sd").value) input("#e-sd").value = todayIso();
+    // Ticking "Vendu" fills in the usual answers: the planned price, today. Unticking it empties
+    // them, as they would not be saved; ticking it again brings back what was there.
+    const [soldBox, salePrice, saleDate] = [input("#e-sold"), input("#e-sp"), input("#e-sd")];
+    /** @type {{price: string, date: string}|null} */
+    let emptied = null;
+    const fillSale = () => {
+      salePrice.value ||= emptied ? emptied.price : input("#e-exp").value;
+      saleDate.value ||= emptied ? emptied.date : todayIso();
     };
+    soldBox.onchange = () => {
+      if (soldBox.checked) return fillSale();
+      emptied = { price: salePrice.value, date: saleDate.value };
+      salePrice.value = saleDate.value = "";
+      [salePrice, saleDate].forEach(clearInvalid);
+    };
+    // A sale price or date typed means it is sold: without the tick, it would be dropped on saving.
+    for (const field of [salePrice, saleDate]) {
+      field.oninput = () => {
+        if (!field.value.trim() || soldBox.checked) return;
+        soldBox.checked = true;
+        fillSale();
+      };
+    }
 
     const del = /** @type {HTMLButtonElement} */ ($("#e-del", body));
     // Deleting takes one click; the toast offers to undo it for a while instead of asking first.
@@ -122,32 +136,45 @@ export function createDialogs(dialog, { state, actions }) {
     };
 
     function save() {
-      runAction(/** @type {HTMLButtonElement} */ ($("#e-save", body)), async () => {
-        const sold = input("#e-sold").checked;
-        const expected = evaluateKamas(input("#e-exp").value);
-        const typedSale = input("#e-sp").value.trim();
-        const typedQty = input("#e-qty").value.trim();
-        const qty = typedQty ? Number(typedQty) : 1;
-        /** @type {Trade} */
-        const edited = {
-          ...withTax(trade, taxFromChoice(input("#e-tax").value)),
-          item: input("#e-item").value.trim(),
-          date: input("#e-date").value,
-          cat: input("#e-cat").value === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT,
-          cost: evaluateKamas(input("#e-cost").value),
-          expected,
-          sold,
-          // An unreadable price is an error (NaN fails validation), never silently replaced.
-          soldPrice: sold ? (typedSale ? evaluateKamas(typedSale) : expected) : null,
-          // An empty sale date is allowed: it means "unknown", as for imported rows.
-          soldDate: sold ? input("#e-sd").value || null : null,
-          qty,
-        };
-        // A lot of one is the default: not stored.
-        if (qty === 1) delete edited.qty;
-        await actions.updateTrade(edited);
-        dialog.close();
-      });
+      const inputs = {
+        item: input("#e-item"),
+        date: input("#e-date"),
+        cost: input("#e-cost"),
+        expected: input("#e-exp"),
+        qty: input("#e-qty"),
+        soldPrice: input("#e-sp"),
+        soldDate: input("#e-sd"),
+      };
+      runAction(
+        /** @type {HTMLButtonElement} */ ($("#e-save", body)),
+        async () => {
+          const sold = input("#e-sold").checked;
+          const expected = evaluateKamas(input("#e-exp").value);
+          const typedSale = input("#e-sp").value.trim();
+          const typedQty = input("#e-qty").value.trim();
+          const qty = typedQty ? Number(typedQty) : 1;
+          /** @type {Trade} */
+          const edited = {
+            ...withTax(trade, taxFromChoice(input("#e-tax").value)),
+            item: input("#e-item").value.trim(),
+            date: input("#e-date").value,
+            cat: input("#e-cat").value === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT,
+            cost: evaluateKamas(input("#e-cost").value),
+            expected,
+            sold,
+            // An unreadable price is an error (NaN fails validation), never silently replaced.
+            soldPrice: sold ? (typedSale ? evaluateKamas(typedSale) : expected) : null,
+            // An empty sale date is allowed: it means "unknown", as for imported rows.
+            soldDate: sold ? input("#e-sd").value || null : null,
+            qty,
+          };
+          // A lot of one is the default: not stored.
+          if (qty === 1) delete edited.qty;
+          await actions.updateTrade(edited);
+          dialog.close();
+        },
+        inputs,
+      );
     }
   }
 

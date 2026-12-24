@@ -53,6 +53,25 @@ test("the dark theme follows the system setting", async ({ page }) => {
   expect(await background()).not.toBe(light);
 });
 
+test("the theme button overrides the system setting, is remembered, and goes back to it", async ({ page }) => {
+  const theme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  await page.emulateMedia({ colorScheme: "light" });
+  await openApp(page, { catalog: false });
+  expect(await theme()).toBe("light");
+  await page.getByRole("button", { name: "Passer au thème sombre" }).click();
+  expect(await theme()).toBe("dark");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Passer au thème clair" })).toBeVisible();
+  expect(await theme()).toBe("dark");
+
+  // Back to the system's theme: the page follows it again.
+  await page.getByRole("button", { name: "Passer au thème clair" }).click();
+  expect(await theme()).toBe("light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await theme()).toBe("dark");
+  await expect(page.getByRole("button", { name: "Passer au thème clair" })).toBeVisible();
+});
+
 test("no horizontal scrolling at phone width", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page, { catalog: false });

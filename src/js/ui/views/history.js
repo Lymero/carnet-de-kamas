@@ -47,6 +47,31 @@ const STATUS_LABEL = { open: "En vente", sold: "Vendus", loss: "Ventes à perte"
 const CROSS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>`;
 
 /**
+ * Totals of the rows sold or, on a line of their own since they are only planned, of the ones for sale.
+ * @param {Trade[]} rows
+ * @param {boolean} sold
+ * @returns {string} nothing when there are no such rows
+ */
+function totalsRow(rows, sold) {
+  const counted = rows.filter((t) => t.sold === sold);
+  if (!counted.length) return "";
+  const total = (/** @type {(t: Trade) => number} */ of) => counted.reduce((sum, t) => sum + of(t), 0);
+  const cost = total((t) => t.cost);
+  const p = total(profit);
+  const sign = sold ? signClass(p) : "";
+  const count = sold
+    ? plural(counted.length, "opération vendue", "opérations vendues")
+    : `${plural(counted.length, "opération")} en vente`;
+  return `<tr${sold ? "" : ' class="planned" title="Montants prévus"'}>
+    <td colspan="3">${count}</td>
+    ${amountCell(cost)}${amountCell(total(fmCost) || null, { cls: "fm" })}
+    ${amountCell(total(salePrice))}
+    ${amountCell(p, { cls: sign })}
+    <td class="n ${sign}">${formatPercent(ratioPercent(p, cost))}</td><td></td><td></td>
+  </tr>`;
+}
+
+/**
  * @param {{openEditor: (t: Trade) => void, openImport: () => void, openCopy: (text: string) => void, redo: (t: Trade) => void}} ctx
  * @returns {import("./view.js").View & {showItem: (name: string) => void}}
  */
@@ -170,36 +195,29 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
       }</div>`;
       return;
     }
-    const totalCost = rows.reduce((s, t) => s + t.cost, 0);
-    const totalFm = rows.reduce((s, t) => s + fmCost(t), 0);
-    const totalSale = rows.reduce((s, t) => s + salePrice(t), 0);
-    const totalProfit = rows.reduce((s, t) => s + profit(t), 0);
-    out.innerHTML = `<div class="scroll"><table class="grid">
+    out.innerHTML = `<div class="scroll pinned"><table class="grid">
       <thead>${sortHeader(COLUMNS, sort, '<th class="redo" aria-label="Refaire"></th>')}</thead>
       <tbody>${rows
         .map((t) => {
           const p = profit(t);
+          // A planned sale is not a result yet: greyed, so real profit stands out.
+          const planned = t.sold ? "" : "planned";
+          const sign = t.sold ? signClass(p) : planned;
           return `<tr data-id="${esc(t.id)}" tabindex="0">
           <td class="num">${esc(formatShortDate(t.date))}</td>
           <td class="obj" title="${esc(t.item)}">${lotSize(t) > 1 ? `<span class="lot">${lotSize(t)}×</span> ` : ""}${esc(t.item)}</td>
           <td>${categoryPill(t)}</td>
           ${amountCell(t.cost)}
           ${amountCell(t.runes || null, { cls: "fm" })}
-          ${amountCell(salePrice(t))}
-          ${amountCell(p, { cls: signClass(p) })}
-          <td class="n ${signClass(p)}">${formatPercent(ratioPercent(p, t.cost))}</td>
+          ${amountCell(salePrice(t), { cls: planned })}
+          ${amountCell(p, { cls: sign })}
+          <td class="n ${sign}">${formatPercent(ratioPercent(p, t.cost))}</td>
           <td class="st">${statusDot(t)}</td>
           <td class="redo"><button type="button" class="btn small" data-act="redo" title="Refaire : remplir le formulaire avec cette opération" aria-label="Refaire ${esc(t.item)}">↻</button></td>
         </tr>`;
         })
         .join("")}</tbody>
-      <tfoot><tr>
-        <td colspan="3">${plural(rows.length, "opération")}</td>
-        ${amountCell(totalCost)}${amountCell(totalFm || null, { cls: "fm" })}
-        ${amountCell(totalSale)}
-        ${amountCell(totalProfit, { cls: signClass(totalProfit) })}
-        <td class="n ${signClass(totalProfit)}">${formatPercent(ratioPercent(totalProfit, totalCost))}</td><td></td><td></td>
-      </tr></tfoot>
+      <tfoot>${totalsRow(rows, true)}${totalsRow(rows, false)}</tfoot>
     </table></div>`;
   }
 

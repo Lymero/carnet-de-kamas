@@ -139,6 +139,74 @@ test("selling part of a lot leaves the rest for sale", async () => {
   assert.equal(state.get().trades.filter((t) => !t.sold).length, 0, "selling the rest sells the trade itself");
 });
 
+test("a refused trade names the fields to correct", async () => {
+  const { actions } = setup();
+  await assert.rejects(actions.addTrade({ ...draft, item: " ", expected: NaN }), (error) => {
+    assert.deepEqual(error.fields, ["item", "expected"]);
+    assert.match(error.message, /nom de l'objet/, "the first problem is the one told");
+    return true;
+  });
+  const { trade } = await actions.addTrade(draft);
+  await assert.rejects(actions.sell(trade, 1, "2026-11-20", trade, 5), { fields: ["qty"] });
+});
+
+test("undoing a sale puts the trade back for sale as it was", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade({ ...draft, hdvTax: 2 });
+  const sold = await actions.sell(trade, 3_000_000, "2026-11-20", { hdvTax: 2, repriced: true });
+  await actions.undoSale(trade, sold);
+  const [back, ...others] = state.get().trades;
+  assert.equal(others.length, 0);
+  assert.deepEqual(
+    [back.id, back.sold, back.soldPrice, back.soldDate, back.hdvTax, back.repriced],
+    [trade.id, false, null, null, 2, undefined],
+  );
+});
+
+test("undoing a partial sale puts the lot back together", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade({ ...draft, cost: 1_000_001, runes: 333, qty: 7, hdvTax: 2 });
+  const sold = await actions.sell(trade, 1_500_000, "2026-11-20", { hdvTax: 2, repriced: true }, 3);
+  assert.equal(state.get().trades.length, 2);
+  await actions.undoSale(trade, sold);
+  assert.equal(state.get().trades.length, 1);
+  const [back] = state.get().trades;
+  assert.deepEqual([back.id, back.qty, back.cost, back.runes, back.sold], [trade.id, 7, 1_000_001, 333, false]);
+});
+
+test("a sale changed since is not undone, so the later change is kept", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade({ ...draft, qty: 4 });
+  const sold = await actions.sell(trade, 1_500_000, "2026-11-20", trade, 1);
+  const rest = state.get().trades.find((t) => t.id === trade.id);
+  await actions.updateTrade({ ...rest, expected: 9_000_000 });
+  await assert.rejects(actions.undoSale(trade, sold), /a changé depuis/);
+  assert.equal(state.get().trades.find((t) => t.id === trade.id)?.expected, 9_000_000);
+
+  await actions.removeTrade(sold.id);
+  await assert.rejects(actions.undoSale(trade, sold), /a changé depuis/);
+});
+
+test("undoing a partial sale that cannot remove the sold part keeps the lot split", async () => {
+  const store = createMemoryStore();
+  let failing = false;
+  const remove = async (id) => {
+    if (failing) throw new Error("disk full");
+    return store.remove(id);
+  };
+  const { state, actions } = setup({ store: { ...store, remove } });
+  const { trade } = await actions.addTrade({ ...draft, qty: 4 });
+  const sold = await actions.sell(trade, 1_500_000, "2026-11-20", trade, 1);
+  failing = true;
+  await assert.rejects(actions.undoSale(trade, sold), /Enregistrement impossible/);
+  const quantities = state.get().trades.map((t) => t.qty ?? 1);
+  assert.equal(
+    quantities.reduce((a, b) => a + b),
+    4,
+    "no item counted twice",
+  );
+});
+
 test("a partial sale whose second write fails is taken back", async () => {
   const store = createMemoryStore();
   const { state, actions } = setup({ store });

@@ -120,3 +120,56 @@ test("part of a lot is sold, and the rest stays for sale at its share of the cos
   await page.goto(page.url().replace(/#.*$/, "") + "#historique");
   await expect(page.locator("td.obj", { hasText: "Kokulte" }).locator(".lot")).toHaveCount(2);
 });
+
+test("the profit shows before confirming, and follows the price, the tax and the quantity", async ({ page }) => {
+  await page.locator(".open-row .it b").click();
+  await page.fill("#e-qty", "10");
+  await page.click("#e-save");
+  await page.locator(".open-row").getByRole("button", { name: "Vendu" }).click();
+  const shown = page.locator("#s-profit");
+  await expect(shown).toHaveText(/^500\s000 \(\+50\s%\)$/);
+  await page.fill("#s-price", "800k");
+  await expect(shown).toHaveText(/^-200\s000 \(-20\s%\)$/);
+  await expect(shown).toHaveClass(/neg/);
+  await page.selectOption("#s-tax", "2");
+  await expect(shown).toHaveText(/^-216\s000 /);
+  // 4 of the 10 items cost 400k.
+  await page.fill("#s-qty", "4");
+  await expect(shown).toHaveText(/^384\s000 \(\+96\s%\)$/);
+  await page.fill("#s-price", "beaucoup");
+  await expect(shown).toHaveText("—");
+});
+
+test("a sale can be undone from the message", async ({ page }) => {
+  await page.locator(".open-row").getByRole("button", { name: "Vendu" }).click();
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.locator("#c-open")).toHaveText("0");
+  const toast = page.locator(".toast");
+  await toast.getByRole("button", { name: "Annuler" }).click();
+  await expect(toast).toContainText("Kokulte remis en vente");
+  await expect(page.locator(".open-row")).toHaveCount(1);
+  await expect(page.locator("#c-all")).toHaveText("1");
+});
+
+test("the amounts line up under their header, which sorts by profit too", async ({ page }) => {
+  await addTrade(page, { item: "Gelano", cat: "resale", cost: "100m", expected: "101m", date: "2026-01-09" });
+  const header = page.locator(".open-sort").getByRole("button", { name: "Bénéfice" });
+  await header.click();
+  await expect(page.locator(".open-row .it b")).toHaveText(["Gelano", "Kokulte"]);
+  const right = (/** @type {import("@playwright/test").Locator} */ l) =>
+    l.evaluate((el) => Math.round(el.getBoundingClientRect().right));
+  for (const row of await page.locator(".open-row").all()) {
+    expect(Math.abs((await right(row.locator(".c").nth(2))) - (await right(header)))).toBeLessThanOrEqual(1);
+  }
+  await expect(page.locator(".open-row").first().locator(".c").nth(2)).toContainText(/1\sM/);
+});
+
+test("a refused sale date is marked and focused until corrected", async ({ page }) => {
+  await page.locator(".open-row").getByRole("button", { name: "Vendu" }).click();
+  await page.fill("#s-date", "2026-01-01");
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.locator("#s-date")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#s-date")).toBeFocused();
+  await page.fill("#s-date", "2026-01-20");
+  await expect(page.locator("#s-date")).not.toHaveAttribute("aria-invalid", "true");
+});

@@ -119,6 +119,35 @@ test.describe("edit dialog", () => {
     await expect(rows(page).filter({ hasText: "Kokulte" }).getByRole("img", { name: "Vendu" })).toBeVisible();
   });
 
+  test("typing a sale price or date ticks Vendu, so it is never dropped", async ({ page }) => {
+    await page.fill("#e-sp", "800k");
+    await expect(page.locator("#e-sold")).toBeChecked();
+    await expect(page.locator("#e-sd")).not.toHaveValue("");
+
+    // Unticking empties both, as they would not be saved; ticking again brings them back.
+    await page.uncheck("#e-sold");
+    await expect(page.locator("#e-sp")).toHaveValue("");
+    await expect(page.locator("#e-sd")).toHaveValue("");
+    await page.check("#e-sold");
+    await expect(page.locator("#e-sp")).toHaveValue(/^800\s?(000|k)$/);
+
+    await page.uncheck("#e-sold");
+    await page.fill("#e-sd", "2026-01-20");
+    await expect(page.locator("#e-sold")).toBeChecked();
+    await expect(page.locator("#e-sp")).toHaveValue(/^800\s?(000|k)$/);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(rows(page).filter({ hasText: "Kokulte" }).getByRole("img", { name: "Vendu" })).toBeVisible();
+  });
+
+  test("unticking and ticking Vendu again does not invent an unknown sale date", async ({ page }) => {
+    await page.check("#e-sold");
+    await page.fill("#e-sd", "");
+    await page.uncheck("#e-sold");
+    await page.check("#e-sold");
+    await expect(page.locator("#e-sp")).toHaveValue(/^700\s000$/);
+    await expect(page.locator("#e-sd")).toHaveValue("");
+  });
+
   test("deleting takes one click and can be undone from the message", async ({ page }) => {
     await page.getByRole("button", { name: "Supprimer" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
@@ -233,4 +262,34 @@ test("a click outside the edit dialog closes it without saving", async ({ page }
   await page.mouse.click(5, 5);
   await expect(page.locator("#dlg")).not.toBeVisible();
   await expect(rows(page).first()).not.toContainText(/9\s000\s000/);
+});
+
+test("planned amounts are apart from the real ones, in the rows and in the totals", async ({ page }) => {
+  await addTrade(page, { item: "Gelano", cost: "1m", expected: "1.4m", date: "2026-02-04", sold: true });
+  await page.click('#tabs a[data-v="historique"]');
+  await expect(rows(page).filter({ hasText: "Gelano" }).locator("td").nth(6)).toHaveClass(/pos/);
+  await expect(rows(page).filter({ hasText: "Kokulte" }).locator("td").nth(6)).toHaveClass("n planned");
+
+  const totals = page.locator("#h-results tfoot tr");
+  await expect(totals).toHaveCount(2);
+  await expect(totals.nth(0)).toContainText("1 opération vendue");
+  await expect(totals.nth(0)).toContainText(/400\sk/);
+  await expect(totals.nth(1)).toContainText("2 opérations en vente");
+  await expect(totals.nth(1)).toContainText(/1\sM/); // 200k + 800k planned
+
+  await page.fill("#h-q", "gelano");
+  await expect(totals).toHaveCount(1);
+});
+
+test("the headers and totals stay in view while the page scrolls", async ({ page }) => {
+  const lines = Array.from({ length: 40 }, (_, i) => ["2026-03-01", `Cape ${i}`, 1000 + i, 2000]);
+  const paste = [["Date", "Item", "Investissement", "Vente"], ...lines].map((cells) => cells.join(TAB)).join("\n");
+  await page.getByRole("button", { name: "Importer depuis Sheets" }).click();
+  await page.fill("#i-text", paste);
+  await page.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(rows(page)).toHaveCount(42);
+  await expect(page.locator("#h-results tfoot")).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect(page.locator("#h-results thead")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#h-results tfoot")).toBeInViewport({ ratio: 1 });
 });

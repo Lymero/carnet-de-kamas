@@ -135,8 +135,10 @@ history toolbar is not rebuilt while one of its controls has focus.
 ### Application
 
 - `state.js`: `createState` returns `{ get, set, subscribe }`; `set` reports which keys changed.
-- `actions.js`: `addTrade`, `updateTrade`, `sell`, `removeTrade`, `importDrafts`, `rememberPrices`.
-  Failures throw `ActionError` whose message is ready to show; an import that stops part-way
+- `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `removeTrade`, `importDrafts`,
+  `rememberPrices`. Failures throw `ActionError` whose message is ready to show, with the trade
+  fields refused (`fields`, from `tradeProblems`) so the UI can point at them. `undoSale` refuses when
+  the trade was changed since the sale; an import that stops part-way
   throws `ImportError` with the number of rows saved, so a retry resumes exactly there.
 - `router.js`: maps `#en-cours`, `#historique`, `#analyse` to views; a default when no hash.
 
@@ -156,8 +158,8 @@ history toolbar is not rebuilt while one of its controls has focus.
   with its separators.
 - `table.js`: `amountCell`, the amount cell of the tables (short, exact on hover) so they fit
   their card; `pills.js`: the trade type badge, the same in every list.
-- `sort.js`: click-to-sort shared by Historique, Par objet (sortable headers) and En cours (a sort
-  bar): columns describe their sort value and first direction; a second click reverses.
+- `sort.js`: click-to-sort shared by Historique, Par objet (sortable headers) and En cours (a header
+  on the same grid columns as its rows): columns describe their sort value and first direction; a second click reverses.
 - `dismiss.js`: `closeOnClickOutside`, the one click-away-to-close behaviour, used by the dialog
   (`dialogs.js`, so every dialog content) and the recipe folds (`entry-form.js`). Any new panel
   that opens should use it rather than its own listeners.
@@ -166,7 +168,11 @@ history toolbar is not rebuilt while one of its controls has focus.
 - `dom.js`: `$`, `$$`, `closest` for delegated events, `toast`, `runAction`, `renderKeepingFocus`.
   The toast is a permanent live region; it moves into an open modal dialog, because the dialog's
   top layer would otherwise cover it. `runAction` shows `ActionError` messages as they are and
-  logs anything else as a bug.
+  logs anything else as a bug. Given the form's inputs by trade field, it also marks the ones
+  refused (`aria-invalid`, until typed in again) and focuses the first.
+- `theme.js`: the light / dark button. The choice is kept in `localStorage` only while it differs
+  from the system's theme. `js/theme-boot.js`, a classic script in `<head>`, applies it before the
+  first paint: modules run too late, and the desktop app's security policy refuses inline scripts.
 - `screenshot-ocr.js`: the offline text reader. It loads Tesseract (WebAssembly, English and
   French models, vendored in `src/vendor/tesseract/` by `npm run vendor:ocr`) only when a
   screenshot is read, and prepares each image first: enlarged when small, dark text on white

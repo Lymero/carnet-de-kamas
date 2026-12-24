@@ -1,6 +1,6 @@
 /**
  * @file Click-to-sort, shared by every sortable list: the Historique and Par objet tables
- * (sortable headers) and the En cours cards (a sort bar).
+ * (sortable headers) and the En cours cards (a header over their columns).
  *
  * A view keeps its own `{key, dir}` and its columns; a click on a column's button sorts
  * by it, in its `first` direction, and a second click reverses the order.
