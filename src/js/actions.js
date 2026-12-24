@@ -8,6 +8,8 @@
  */
 
 import { describeStoreError } from "./data/store.js";
+import { isIsoDate } from "./domain/dates.js";
+import { fmSessions, withFmSessions } from "./domain/fm.js";
 import { isKamas } from "./domain/kamas.js";
 import { lotSize, newTradeId, splitSale, tradeProblems, withTax } from "./domain/trade.js";
 
@@ -201,6 +203,48 @@ export function createActions({ store, state }) {
     }
   }
 
+  /** The trade as it is now, so a change made since it was shown is not lost. @param {string} id */
+  function currentTrade(id) {
+    const trade = state.get().trades.find((t) => t.id === id);
+    if (!trade) throw new ActionError("Cette opération n'existe plus.");
+    return trade;
+  }
+
+  /**
+   * Adds an FM session to a recorded trade: its FM cost and its investment grow by as much.
+   * A refused cost is reported on `runes`, a refused date on `fmSessions`.
+   * @param {string} id
+   * @param {import("./domain/fm.js").FmSession} session
+   * @returns {Promise<Trade>} the trade with the session
+   */
+  async function addFmSession(id, { date, amount }) {
+    if (!isKamas(amount) || amount === 0) {
+      throw new ActionError("Coût de la session illisible : écris par ex. 350k.", undefined, ["runes"]);
+    }
+    if (!isIsoDate(date)) throw new ActionError("Date de la session invalide.", undefined, ["fmSessions"]);
+    const trade = currentTrade(id);
+    return persist(withFmSessions(trade, [...fmSessions(trade), { date, amount }]));
+  }
+
+  /**
+   * Removes an FM session from a trade, taking its cost out of the investment.
+   * @param {string} id
+   * @param {import("./domain/fm.js").FmSession} session  one of `fmSessions(trade)`
+   * @returns {Promise<Trade>} the trade without it
+   */
+  async function removeFmSession(id, { date, amount }) {
+    const trade = currentTrade(id);
+    const sessions = fmSessions(trade);
+    const index = sessions.findIndex((s) => s.date === date && s.amount === amount);
+    if (index < 0) throw new ActionError("Cette session n'existe plus.");
+    return persist(
+      withFmSessions(
+        trade,
+        sessions.filter((_, i) => i !== index),
+      ),
+    );
+  }
+
   return {
     addTrade,
     /** Replaces a trade after editing. @param {Trade} trade */
@@ -209,6 +253,8 @@ export function createActions({ store, state }) {
     restoreTrade: (trade) => persist(trade),
     sell,
     undoSale,
+    addFmSession,
+    removeFmSession,
     removeTrade,
     importDrafts,
     rememberPrices,

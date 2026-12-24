@@ -101,6 +101,11 @@ can edit: _à vérifier_ marks an unsure reading, _manquante ?_ a line the reade
 _doublon ?_ a probable repeat. _Utiliser_ puts the corrected sum in the field. Typing
 another cost or adding the trade forgets the screenshots.
 
+**Forge an item in several sessions.** _En cours_ → _FM_ on its row lists the sessions recorded, each
+with its date, and adds one: type what it cost, or fill _Avant_ / _Après_ for that session only, so
+what you earn or spend between two sessions does not count. The item's FM, investment and profit
+follow. FM typed when you added the item is its first session. ✕ removes a session.
+
 **Record a sale.** _En cours_ → _Vendu_ → confirm the real price and date. The profit, after tax,
 shows before you confirm, and _Annuler_ in the message that follows puts the item back for sale.
 

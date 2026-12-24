@@ -222,3 +222,30 @@ test("a partial sale whose second write fails is taken back", async () => {
     [[trade.id, 10, false]],
   );
 });
+
+test("FM sessions are added to a recorded trade, and removed", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade({ ...draft, runes: 350_000 });
+  const session = { date: "2026-11-20", amount: 480_000 };
+  await actions.addFmSession(trade.id, session);
+  let now = state.get().trades[0];
+  assert.deepEqual([now.cost, now.runes, now.fmSessions.length], [2_480_000, 830_000, 2]);
+
+  // A change made in between is not lost: the session goes on the trade as it is now.
+  await actions.updateTrade({ ...now, expected: 5_000_000 });
+  await actions.removeFmSession(trade.id, session);
+  now = state.get().trades[0];
+  assert.deepEqual([now.cost, now.runes, now.expected], [2_000_000, 350_000, 5_000_000]);
+  await assert.rejects(actions.removeFmSession(trade.id, session), /n'existe plus/);
+  await assert.rejects(actions.addFmSession("gone", session), /n'existe plus/);
+});
+
+test("an FM session without a readable cost or date is refused, naming the field", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade(draft);
+  for (const amount of [NaN, 0, -5, 1.5]) {
+    await assert.rejects(actions.addFmSession(trade.id, { date: "2026-11-20", amount }), { fields: ["runes"] });
+  }
+  await assert.rejects(actions.addFmSession(trade.id, { date: "", amount: 1 }), { fields: ["fmSessions"] });
+  assert.equal(state.get().trades[0].cost, draft.cost);
+});
