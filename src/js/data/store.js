@@ -24,6 +24,7 @@ import { openDataFile } from "./data-file.js";
  * @property {(onTrades: (trades: Trade[], meta: {confirmed: boolean}) => void, onError: (e: StoreError) => void) => () => void} subscribe
  *   Calls `onTrades` with the full list now and after every change. Returns an unsubscribe function.
  * @property {(trade: Trade) => Promise<void>} save     Create or replace one trade.
+ * @property {(trades: Trade[]) => Promise<void>} saveAll  Same for several trades, in one write: all or none.
  * @property {(id: string) => Promise<void>} remove
  * @property {() => Promise<Record<string, number>>} loadPrices
  * @property {(changes: Record<string, number>) => Promise<void>} savePrices
@@ -39,7 +40,7 @@ import { openDataFile } from "./data-file.js";
  * @property {string} message
  */
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Runs `operation`, retrying "unavailable" failures with linear backoff and jitter.
@@ -57,7 +58,7 @@ export async function withRetry(
     try {
       return await operation();
     } catch (error) {
-      if (attempt >= attempts || error?.code !== "unavailable") throw error;
+      if (attempt >= attempts || /** @type {Partial<StoreError>|null} */ (error)?.code !== "unavailable") throw error;
       await wait(baseDelayMs * attempt + Math.random() * jitterMs);
     }
   }
@@ -84,6 +85,15 @@ export function describeStoreError(error) {
   }
 }
 
+/** The message of anything thrown. @param {unknown} error */
+const messageOf = (error) => String(/** @type {Partial<Error>|null} */ (error)?.message ?? error);
+
+/** Trades from stored documents by id. @param {Record<string, object>} docs */
+const readTrades = (docs) => Object.entries(docs).map(([id, doc]) => normalizeTrade(id, doc));
+
+/** Documents by id, as stored. @param {Trade[]} trades */
+const toDocuments = (trades) => Object.fromEntries(trades.map((t) => [t.id, toDocument(t)]));
+
 /**
  * Store for the desktop app: keeps the data file itself through `openDataFile`, with
  * no server in between. The app has a single window, so no other writer to follow.
@@ -98,15 +108,12 @@ export function createDesktopStore(file) {
   /** @type {Set<(trades: Trade[], meta: {confirmed: boolean}) => void>} */
   const listeners = new Set();
 
-  /** @param {import("./data-file.js").DataFile} data */
-  const tradesOf = (data) => Object.entries(data.trades()).map(([id, doc]) => normalizeTrade(id, doc));
-
   /** @returns {Promise<import("./data-file.js").DataFile>} */
   async function data() {
     try {
       return await opened;
     } catch (error) {
-      throw { code: "unreadable", message: error.message };
+      throw { code: "unreadable", message: messageOf(error) };
     }
   }
 
@@ -119,9 +126,9 @@ export function createDesktopStore(file) {
     try {
       await operation(file);
     } catch (error) {
-      throw { code: "write_failed", message: String(error?.message ?? error) };
+      throw { code: "write_failed", message: messageOf(error) };
     }
-    if (notify) listeners.forEach((fn) => fn(tradesOf(file), { confirmed: true }));
+    if (notify) listeners.forEach((fn) => fn(readTrades(file.trades()), { confirmed: true }));
   }
 
   return {
@@ -129,12 +136,13 @@ export function createDesktopStore(file) {
     subscribe(onTrades, onError) {
       listeners.add(onTrades);
       data().then(
-        (file) => listeners.has(onTrades) && onTrades(tradesOf(file), { confirmed: true }),
+        (file) => listeners.has(onTrades) && onTrades(readTrades(file.trades()), { confirmed: true }),
         (error) => listeners.has(onTrades) && onError(error),
       );
       return () => listeners.delete(onTrades);
     },
     save: (trade) => write((file) => file.putTrade(trade.id, toDocument(trade)), { notify: true }),
+    saveAll: (trades) => write((file) => file.putTrades(toDocuments(trades)), { notify: true }),
     remove: (id) => write((file) => file.deleteTrade(id), { notify: true }),
     async loadPrices() {
       return { ...(await data()).prices() };
@@ -162,6 +170,7 @@ export function createLocalStore({
 } = {}) {
   /** @type {Set<(trades: Trade[], meta: {confirmed: boolean}) => void>} */
   const listeners = new Set();
+  /** @template T @param {() => Promise<T>} operation */
   const retry = (operation) => withRetry(operation, { wait });
 
   /**
@@ -178,7 +187,7 @@ export function createLocalStore({
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch (error) {
-      throw { code: "offline", message: String(error?.message ?? error) };
+      throw { code: "offline", message: messageOf(error) };
     }
     if (!response.ok) {
       throw { code: response.status >= 500 ? "unavailable" : "rejected", message: `HTTP ${response.status}` };
@@ -188,7 +197,7 @@ export function createLocalStore({
 
   async function fetchTrades() {
     const { trades } = await request("GET", "trades");
-    return Object.entries(trades).map(([id, doc]) => normalizeTrade(id, doc));
+    return readTrades(trades);
   }
 
   /** After our own write: reload and notify, ignoring a failure (the event stream will resync). */
@@ -226,6 +235,10 @@ export function createLocalStore({
       await retry(() => request("PUT", `trades/${encodeURIComponent(trade.id)}`, toDocument(trade)));
       await publish();
     },
+    async saveAll(trades) {
+      await retry(() => request("PATCH", "trades", { trades: toDocuments(trades) }));
+      await publish();
+    },
     async remove(id) {
       await retry(() => request("DELETE", `trades/${encodeURIComponent(id)}`));
       await publish();
@@ -260,6 +273,10 @@ export function createMemoryStore(initial = []) {
     },
     async save(trade) {
       docs.set(trade.id, toDocument(trade));
+      emit();
+    },
+    async saveAll(trades) {
+      trades.forEach((t) => docs.set(t.id, toDocument(t)));
       emit();
     },
     async remove(id) {

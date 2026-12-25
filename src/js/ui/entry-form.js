@@ -2,22 +2,19 @@
  * @file "Nouvelle opération" form: item autocomplete, type toggle (crafted or bought),
  * recipe and FM cost helpers, and profit preview.
  *
- * What the trade cost is typed in two parts, and their sum is its investment: the recipe's cost
- * (a craft) or the purchase price (a bought item), then FM, often 0.
- *
- * The form owns its own draft state (what is being typed). It reads app state
- * for history and remembered prices, and submits through `actions.addTrade`.
+ * What is being typed, and every amount that follows from it, is in an `EntryDraft`
+ * (domain/entry-draft.js). The form passes on what the player types and shows the draft. It
+ * reads app state for history and remembered prices, and submits through `actions.addTrade`.
  */
 
 import { ActionError } from "../actions.js";
-import { CATEGORY, LOT_MAX } from "../config.js";
-import { recipeCost } from "../data/catalog.js";
+import { CATEGORY } from "../config.js";
 import { formatShortDate, todayIso } from "../domain/dates.js";
-import { balanceSpent } from "../domain/fm.js";
+import { EntryDraft } from "../domain/entry-draft.js";
+import { balanceCost, balanceSpent } from "../domain/fm.js";
 import { evaluateKamas, formatKamas, formatPercent, isKamas, ratioPercent, signClass } from "../domain/kamas.js";
 import { itemHistory } from "../domain/stats.js";
 import { normalize, plural } from "../domain/text.js";
-import { profit } from "../domain/trade.js";
 import { attachAutocomplete } from "./autocomplete.js";
 import { closeOnClickOutside } from "./dismiss.js";
 import {
@@ -27,7 +24,9 @@ import {
   saveTaxPreference,
   taxFromChoice,
 } from "./hdv-tax.js";
-import { $, $$, clearInvalid, esc, runAction, toast } from "./dom.js";
+import { $, $$, clearInvalid, closest, esc, need, runAction, toast } from "./dom.js";
+
+/** @typedef {import("../domain/trade.js").Trade} Trade */
 
 /**
  * @typedef {Object} RecipeHook  Lets the screenshot reader (ui/purchase-import.js) fill the recipe.
@@ -41,226 +40,178 @@ import { $, $$, clearInvalid, esc, runAction, toast } from "./dom.js";
 
 /**
  * @param {HTMLFormElement} form
- * @param {{state: ReturnType<typeof import("../state.js").createState>, actions: ReturnType<typeof import("../actions.js").createActions>, onAdded: (trade: import("../domain/trade.js").Trade) => void}} ctx
- * @returns {{refresh: () => void, fill: (trade: import("../domain/trade.js").Trade) => void, recipe: RecipeHook}}
+ * @param {{state: import("../state.js").State, actions: ReturnType<typeof import("../actions.js").createActions>, onAdded: (trade: Trade) => void}} ctx
+ * @returns {{refresh: () => void, fill: (trade: Trade) => void, recipe: RecipeHook}}
  */
 export function mountEntryForm(form, { state, actions, onAdded }) {
   const el = {
-    body: $(".form-body", form),
-    item: /** @type {HTMLInputElement} */ ($("#f-item", form)),
-    list: $("#f-item-list", form),
-    cat: $("#f-cat", form),
-    recipe: $("#recipeBox", form),
-    cost: /** @type {HTMLInputElement} */ ($("#f-cost", form)),
-    costName: $("#f-cost-name", form),
-    missing: $("#f-missing", form),
-    fm: $("#f-fm", form),
-    fmFold: /** @type {HTMLDetailsElement} */ ($("#f-fm details", form)),
-    lot: $("#f-lot", form),
-    qty: /** @type {HTMLInputElement} */ ($("#f-qty", form)),
-    runes: /** @type {HTMLInputElement} */ ($("#f-runes", form)),
-    balance: $("#f-balance", form),
-    investment: $("#f-investment", form),
-    expected: /** @type {HTMLInputElement} */ ($("#f-exp", form)),
-    date: /** @type {HTMLInputElement} */ ($("#f-date", form)),
-    sold: /** @type {HTMLInputElement} */ ($("#f-sold", form)),
-    tax: /** @type {HTMLSelectElement} */ ($("#f-tax", form)),
-    lastSale: $("#f-last", form),
-    preview: $("#f-preview b", form),
-    submit: /** @type {HTMLButtonElement} */ ($("#f-submit", form)),
-    reset: /** @type {HTMLButtonElement} */ ($("#f-reset", form)),
+    body: need(".form-body", form),
+    item: /** @type {HTMLInputElement} */ (need("#f-item", form)),
+    list: need("#f-item-list", form),
+    cat: need("#f-cat", form),
+    recipe: need("#recipeBox", form),
+    cost: /** @type {HTMLInputElement} */ (need("#f-cost", form)),
+    costName: need("#f-cost-name", form),
+    missing: need("#f-missing", form),
+    fm: need("#f-fm", form),
+    fmFold: /** @type {HTMLDetailsElement} */ (need("#f-fm details", form)),
+    lot: need("#f-lot", form),
+    qty: /** @type {HTMLInputElement} */ (need("#f-qty", form)),
+    runes: /** @type {HTMLInputElement} */ (need("#f-runes", form)),
+    balance: need("#f-balance", form),
+    investment: need("#f-investment .num", form),
+    expected: /** @type {HTMLInputElement} */ (need("#f-exp", form)),
+    date: /** @type {HTMLInputElement} */ (need("#f-date", form)),
+    sold: /** @type {HTMLInputElement} */ (need("#f-sold", form)),
+    tax: /** @type {HTMLSelectElement} */ (need("#f-tax", form)),
+    lastSale: need("#f-last", form),
+    preview: need("#f-preview b", form),
+    submit: /** @type {HTMLButtonElement} */ (need("#f-submit", form)),
+    reset: /** @type {HTMLButtonElement} */ (need("#f-reset", form)),
   };
 
-  /** Draft state of the recipe helper. `costFollowsRecipe` turns off once the user edits the cost by hand. */
-  const draft = {
-    /** @type {import("../domain/trade.js").Trade["cat"]} */ cat: CATEGORY.CRAFT,
-    /** The player clicked the type for this entry: picking an item no longer changes it. */
-    catChosen: false,
-    /** The purchase price typed, kept while the type is switched to a craft and back. */
-    bought: "",
-    /** @type {import("../data/catalog.js").CatalogItem|null} */ craftItem: null,
-    /**
-     * Unit prices typed or filled for this item. Null: the field was emptied, so the price
-     * remembered from earlier trades no longer counts either.
-     * @type {Record<string, number|null>}
-     */
-    unitPrices: {},
-    runes: 0,
-    /**
-     * Kamas and rune value held before and after forging (kb, rb, ka, ra). When a "before" and an
-     * "after" are set, what was spent, (kb + rb) − (ka + ra), is the FM cost of the whole operation:
-     * it replaces the FM cost typed, and the ingredients still count on top.
-     * @type {import("../domain/fm.js").FmBalance}
-     */
-    balance: {},
-    /** Number of crafts: multiplies the ingredient quantities. Unit prices stay per unit; FM is a total. */
-    qty: 1,
-    costFollowsRecipe: true,
-    /** The ingredients are unfolded; they start folded for each new item. */
-    open: false,
-  };
+  const draft = new EntryDraft(() => state.get().prices);
+  /** Kamas and runes before and after forging. */
+  const balanceInputs = /** @type {HTMLInputElement[]} */ ($$("[data-bal]", el.fm));
+  const balanceKey = (/** @type {HTMLInputElement} */ input) =>
+    /** @type {keyof import("../domain/fm.js").FmBalance} */ (input.dataset.bal);
+  /** The ingredients are unfolded; they start folded for each new item. */
+  let recipeOpen = false;
 
-  /**
-   * The amounts last pre-filled from a past trade, as written in their fields. A field still
-   * showing its pre-filled amount takes the next item's; one the player typed in is kept.
-   * The FM cost, not a field to compare, is kept as a number.
-   * @type {{cost?: string, expected?: string, runes?: number}}
-   */
-  let prefilled = {};
+  const costName = () => (draft.buying ? "Prix d'achat" : "Recette");
+  /** The amount typed in a field: null when empty, NaN when unreadable. @param {HTMLInputElement} input */
+  const amountIn = (input) => (input.value.trim() ? evaluateKamas(input.value) : null);
 
-  const priceOf = (id) => (id in draft.unitPrices ? (draft.unitPrices[id] ?? undefined) : state.get().prices[id]);
-  /** FM cost once the balance gives a usable amount; null otherwise (the cost typed counts then). */
-  const balanceFm = () => {
-    const used = balanceSpent(draft.balance);
-    return used != null && used >= 0 ? used : null;
-  };
-  /** FM cost of the whole operation: from the balance when set, else the cost typed. */
-  const runesTotal = () => balanceFm() ?? draft.runes;
-  const ingredientsTotal = () => (draft.craftItem ? recipeCost(draft.craftItem.recipe, priceOf).total * draft.qty : 0);
-  /** The item is priced from its recipe (when the catalog has one). */
-  const crafting = () => draft.cat === CATEGORY.CRAFT;
-  /** The item is priced from what it was bought for, plus FM. */
-  const buying = () => draft.cat === CATEGORY.RESALE;
-  const costName = () => (buying() ? "Prix d'achat" : "Recette");
-  /** The investment: the recipe's cost or the purchase price, plus FM. NaN until that cost is readable. */
-  const investment = () => {
-    const cost = evaluateKamas(el.cost.value);
-    return isKamas(cost) ? cost + runesTotal() : NaN;
-  };
-  const runesValue = () => formatKamas(balanceFm() ?? draft.runes);
-  /** The number of crafts, asked for a recipe only; the amounts are for all of them. */
-  function syncLot() {
-    const lot = Boolean(crafting() && draft.craftItem);
-    el.lot.hidden = !lot;
-    if (document.activeElement !== el.qty) el.qty.value = String(draft.qty);
-    $$(".lot-tag", form).forEach((tag) => (tag.textContent = lot && draft.qty > 1 ? ` ×${draft.qty}` : ""));
+  // ----- showing the draft -----
+  /** Writes an amount of the draft, unless the field already says it, maybe in another way ("1.2m"). */
+  function showAmount(/** @type {HTMLInputElement} */ input, /** @type {number|null} */ amount) {
+    if (!Object.is(amountIn(input), amount)) input.value = isKamas(amount) ? formatKamas(amount) : "";
   }
-  /** What the balance gives: the amount (or the "after is higher" warning) and the subtraction. */
-  const balanceSummary = () => {
-    const used = balanceSpent(draft.balance);
-    if (used == null) return { text: "—", calc: "", cls: "muted" };
+
+  /** Shows everything that follows from the amounts typed, leaving the field being typed alone. */
+  function showAmounts() {
+    showAmount(el.cost, draft.cost);
+    showAmount(el.expected, draft.expected);
+    const { investment } = draft;
+    // The recipe, the last trade or a calculation can make a refused amount right without typing in it.
+    if (isKamas(investment)) clearInvalid(el.cost);
+    if (isKamas(draft.expected)) clearInvalid(el.expected);
+    el.investment.textContent = formatKamas(investment);
+    el.runes.classList.toggle("none", !draft.fmTotal);
+    el.missing.textContent = draft.missingPrices ? `${draft.missingPrices} sans prix` : "";
+    const use = $("#r-use", el.recipe);
+    if (use) {
+      use.hidden = !draft.offersComputedCost;
+      need("#r-tot", use).textContent = formatKamas(draft.ingredientsTotal);
+    }
+    // After the auction tax, which is not spelled out.
+    const p = draft.plannedProfit(taxFromChoice(el.tax.value));
+    el.preview.textContent = p == null ? "—" : `${formatKamas(p)} (${formatPercent(ratioPercent(p, investment))})`;
+    el.preview.className = `num ${p == null ? "" : signClass(p)}`.trim();
+  }
+
+  /** Shows the FM cost: read only, and with its subtraction on hover, once the balance gives it. */
+  function showFm() {
+    const spent = balanceSpent(draft.balance);
     const { kb = 0, rb = 0, ka = 0, ra = 0 } = draft.balance;
     const calc = `(${formatKamas(kb)} + ${formatKamas(rb)}) − (${formatKamas(ka)} + ${formatKamas(ra)})`;
-    if (used < 0) return { text: "Après > Avant", calc, cls: "neg" };
-    return { text: formatKamas(used), calc: `= ${calc}`, cls: "" };
-  };
-
-  // ----- category -----
-  /** Writes what the item cost, without FM; zero leaves the field empty. @param {number} amount */
-  const showCost = (amount) => {
-    el.cost.value = amount ? formatKamas(amount) : "";
-  };
-  /** The cost was typed by hand: neither empty, computed from the recipe nor pre-filled. */
-  const costTyped = () => {
-    const value = el.cost.value.trim();
-    const computed = crafting() && draft.craftItem && draft.costFollowsRecipe;
-    return value !== "" && value !== prefilled.cost && !(computed && evaluateKamas(value) === ingredientsTotal());
-  };
-  /** @param {import("../domain/trade.js").Trade["cat"]} cat */
-  function setCategory(cat) {
-    const wasBuying = buying();
-    // A craft's cost, computed or copied from the last one, is not a purchase price.
-    const typed = costTyped();
-    draft.cat = cat;
-    $$("button", el.cat).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cat)));
-    el.costName.textContent = costName();
-    if (buying() && !wasBuying) {
-      if (!typed) el.cost.value = draft.bought;
-    } else if (wasBuying && crafting() && draft.craftItem) {
-      draft.bought = el.cost.value;
-      draft.costFollowsRecipe = true;
-      showCost(ingredientsTotal());
-      prefilled.cost = el.cost.value; // not typed: picking an item may replace it
-    }
-    renderRecipe();
-    updatePreview();
+    const afterIsHigher = spent != null && spent < 0;
+    el.balance.textContent = afterIsHigher ? "Après > Avant" : formatKamas(spent);
+    el.balance.className = afterIsHigher ? "neg" : "";
+    // A usable amount already shows in the cost field: only the warning shows.
+    el.balance.hidden = !afterIsHigher;
+    el.runes.title = spent == null ? "" : afterIsHigher ? calc : `= ${calc}`;
+    el.runes.readOnly = balanceCost(draft.balance) != null;
+    el.runes.value = formatKamas(draft.fmTotal);
   }
+
+  /** Shows the FM cost and its balance, once the draft changed them. */
+  function showFmFields() {
+    for (const input of balanceInputs) showAmount(input, draft.balance[balanceKey(input)] ?? null);
+    showFm();
+  }
+
+  /** The number of crafts, asked for a recipe only; the amounts are for all of them. */
+  function showLot() {
+    el.lot.hidden = !draft.crafted;
+    if (document.activeElement !== el.qty) el.qty.value = String(draft.qty);
+    const tag = draft.crafted && draft.qty > 1 ? ` ×${draft.qty}` : "";
+    $$(".lot-tag", form).forEach((span) => (span.textContent = tag));
+    $$("td[data-q]", el.recipe).forEach((td) => (td.textContent = `${Number(td.dataset.q) * draft.qty}×`));
+  }
+
+  /** Redraws the ingredients of the recipe. */
+  function showRecipe() {
+    const item = draft.crafted;
+    el.recipe.innerHTML = item ? recipeHtml(item) : "";
+    showLot();
+    form.dispatchEvent(new Event("recipechange"));
+  }
+
+  /** @param {import("../domain/entry-draft.js").CraftItem} item */
+  function recipeHtml(item) {
+    const { catalog } = state.get();
+    const rows = item.recipe.map(([id, qty]) => {
+      const p = draft.priceOf(id);
+      const name = esc(catalog.ingredientName(id));
+      return `<tr><td class="q num" data-q="${qty}"></td><td>${name}</td><td class="r"><input type="text" class="kamas" data-ing="${id}" value="${p != null ? formatKamas(p) : ""}" placeholder="prix/u" aria-label="Prix unitaire ${name}"></td></tr>`;
+    });
+    return `<details class="fold" data-fold="ing"${recipeOpen ? " open" : ""}>
+      <summary title="Prix des ingrédients" aria-label="Prix des ingrédients">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+      </summary>
+      <table>
+        <thead><tr><td colspan="2">${plural(item.recipe.length, "ingrédient")}</td><th>Prix à l'unité</th></tr></thead>
+        <tbody>${rows.join("")}</tbody>
+      </table>
+    </details>
+    <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
+  }
+
+  /** Shows the draft, apart from FM, after a change that is not typing in a field. */
+  function showDraft() {
+    $$("button", el.cat).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === draft.cat)));
+    el.costName.textContent = costName();
+    showRecipe();
+    showAmounts();
+  }
+
+  // ----- type and item -----
   el.cat.addEventListener("click", (e) => {
-    const b = /** @type {HTMLElement} */ (e.target).closest("button");
+    const b = closest(e, "button");
     if (!b) return;
     draft.catChosen = true;
-    setCategory(b.dataset.v === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT);
+    draft.setCategory(b.dataset.v === CATEGORY.RESALE ? CATEGORY.RESALE : CATEGORY.CRAFT);
+    showDraft();
   });
 
-  // ----- item + autocomplete -----
-  const pastOf = (name) => itemHistory(state.get().trades).get(normalize(name));
+  const pastOf = (/** @type {string} */ name) => itemHistory(state.get().trades).get(normalize(name));
+  /** The item with this name, when the catalog has its recipe. @param {string} name */
+  function craftItemOf(name) {
+    const item = state.get().catalog.findByName(name);
+    return item?.recipe ? { id: item.id, recipe: item.recipe } : null;
+  }
+
   /** Shows the latest sale of the item typed, under the planned sale. */
   function showLastSale() {
     const sale = el.item.value.trim() ? pastOf(el.item.value)?.lastSale : null;
     el.lastSale.hidden = !sale;
-    const lot = sale?.qty > 1 ? ` les ${sale.qty}` : "";
+    const lot = sale && sale.qty > 1 ? ` les ${sale.qty}` : "";
     el.lastSale.textContent = sale
       ? `Dernière vente : ${formatKamas(sale.price)}${lot} (${formatShortDate(sale.date)})`
       : "";
   }
-  /**
-   * Fills the cost, FM and planned sale from the latest trade of the item picked, and for a
-   * craft, its number of crafts. The cost is the one paid then, so it no longer follows the
-   * recipe unless the prices still give the same ("Utiliser le coût calculé" brings the computed
-   * cost back). A craft's cost is never copied to a bought item, nor the other way round.
-   * @param {import("../domain/stats.js").ItemHistory|undefined} past
-   */
-  function prefillFrom(past) {
-    if (!past) return;
-    const { last } = past;
-    const free = (/** @type {"cost"|"expected"} */ key) => {
-      const v = el[key].value.trim();
-      return !v || v === prefilled[key];
-    };
-    const withRecipe = draft.craftItem && crafting();
-    const qty = withRecipe && last.cat === CATEGORY.CRAFT ? craftsIn(last) : null;
-    if (qty && free("cost") && free("expected")) draft.qty = qty;
-    if (free("cost") && isKamas(last.cost) && last.cat === draft.cat) {
-      const { cost, runes } = splitCost(last);
-      el.cost.value = prefilled.cost = formatKamas(cost);
-      Object.assign(draft, { runes, balance: {} });
-      prefilled.runes = runes;
-      if (withRecipe) draft.costFollowsRecipe = cost === ingredientsTotal();
-    }
-    if (free("expected") && isKamas(last.expected)) el.expected.value = prefilled.expected = formatKamas(last.expected);
-    renderRecipe();
-    syncFm();
-    updatePreview();
-  }
-  /**
-   * A past trade's investment in the form's two parts. An FM cost above it (an investment edited
-   * since) cannot be taken out: the whole is then the cost.
-   * @param {import("../domain/trade.js").Trade} trade
-   */
-  function splitCost({ cost, runes = 0 }) {
-    return isKamas(cost - runes) ? { cost: cost - runes, runes } : { cost, runes: 0 };
-  }
-  /**
-   * Number of crafts a past trade recorded: its lot size, or for a trade saved before lots had
-   * one, its first ingredient's quantity over the recipe's.
-   * @param {import("../domain/trade.js").Trade} trade
-   * @returns {number|null} null when the trade does not tell
-   */
-  function craftsIn(trade) {
-    if (trade.qty != null) return trade.qty;
-    const [id, perCraft] = draft.craftItem?.recipe[0] ?? [];
-    const used = trade.recipe?.find(([i]) => i === id)?.[1];
-    const n = used && perCraft ? used / perCraft : NaN;
-    return Number.isInteger(n) && n >= 1 && n <= LOT_MAX ? n : null;
-  }
+
+  /** Follows the item typed, and the catalog or remembered prices once loaded. */
   function syncItem() {
     showLastSale();
-    const match = state.get().catalog.findByName(el.item.value);
-    const craftItem = match?.recipe ? match : null;
-    if (craftItem?.id !== draft.craftItem?.id) {
-      const typed = costTyped();
-      Object.assign(draft, { craftItem, unitPrices: {}, qty: 1, costFollowsRecipe: !typed, open: false });
-      // What was filled for the item before goes; what was typed stays.
-      if (draft.runes === prefilled.runes) draft.runes = 0;
-      if (crafting() && !typed) {
-        showCost(ingredientsTotal()); // the prices remembered from earlier trades
-        prefilled.cost = el.cost.value;
-      }
-      syncFm();
-      updatePreview();
+    if (draft.setItem(craftItemOf(el.item.value))) {
+      recipeOpen = false;
+      showFmFields();
     }
-    renderRecipe();
+    showDraft();
   }
+
   attachAutocomplete({
     input: el.item,
     list: el.list,
@@ -269,55 +220,46 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     onPick: (s) => {
       // Default the category and amounts to what the player did last time with this item.
       const past = pastOf(s.name);
-      if (past && !draft.catChosen) setCategory(past.last.cat);
+      if (past && !draft.catChosen) draft.setCategory(past.last.cat);
       syncItem();
-      prefillFrom(past);
+      if (past) {
+        draft.prefill(past.last);
+        showFmFields();
+        showDraft();
+      }
       el.cost.focus();
     },
   });
 
   // ----- recipe helper -----
-  function renderRecipe() {
-    const item = draft.craftItem;
-    if (buying() || !item) {
-      el.recipe.innerHTML = "";
-      syncLot();
-      form.dispatchEvent(new Event("recipechange"));
-      return;
-    }
-    const { catalog } = state.get();
-    const rows = item.recipe
-      .map(([id, qty]) => {
-        const p = priceOf(id);
-        const name = esc(catalog.ingredientName(id));
-        return `<tr><td class="q num" data-q="${qty}">${qty * draft.qty}×</td><td>${name}</td><td class="r"><input type="text" class="kamas" data-ing="${id}" value="${p != null ? formatKamas(p) : ""}" placeholder="prix/u" aria-label="Prix unitaire ${name}"></td></tr>`;
-      })
-      .join("");
-    el.recipe.innerHTML = `<details class="fold" data-fold="ing"${draft.open ? " open" : ""}>
-      <summary title="Prix des ingrédients" aria-label="Prix des ingrédients">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
-      </summary>
-      <table>
-        <thead><tr><td colspan="2">${plural(item.recipe.length, "ingrédient")}</td><th>Prix à l'unité</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </details>
-    <button type="button" class="btn small" id="r-use" hidden>Utiliser le coût calculé : <b class="num" id="r-tot"></b></button>`;
-    syncLot();
-    syncComputed();
-    form.dispatchEvent(new Event("recipechange"));
-  }
   el.recipe.addEventListener("input", (e) => {
-    const t = /** @type {HTMLInputElement} */ (e.target);
-    if (!t.dataset.ing) return;
-    const value = evaluateKamas(t.value);
-    // Unreadable or negative amounts count as "no price yet". An emptied field means no price:
-    // the remembered one stops counting too.
-    draft.unitPrices[t.dataset.ing] = isKamas(value) ? value : null;
-    refreshTotals();
+    const input = /** @type {HTMLInputElement} */ (e.target);
+    if (!input.dataset.ing) return;
+    draft.typeUnitPrice(input.dataset.ing, amountIn(input));
+    showAmounts();
   });
-
-  el.qty.addEventListener("input", () => setQuantity(el.qty.value));
+  el.recipe.addEventListener("click", (e) => {
+    if (!closest(e, "#r-use")) return;
+    draft.useComputedCost();
+    showAmounts();
+  });
+  el.recipe.addEventListener(
+    "toggle",
+    (e) => {
+      const fold = /** @type {HTMLDetailsElement} */ (e.target);
+      if (fold.dataset.fold) recipeOpen = fold.open;
+    },
+    true, // it does not bubble
+  );
+  closeOnClickOutside(
+    () => /** @type {HTMLDetailsElement[]} */ ($$("details.fold[open]", form)),
+    (fold) => (fold.open = false),
+  );
+  el.qty.addEventListener("input", () => {
+    draft.setQuantity(Number(el.qty.value.trim()));
+    showLot();
+    showAmounts();
+  });
 
   // ----- FM -----
   // Its 0 is replaced by what is typed, and comes back when the field is left empty.
@@ -327,189 +269,59 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     });
   }
   el.runes.addEventListener("blur", () => {
-    if (!el.runes.value.trim()) syncBalance();
+    if (!el.runes.value.trim()) showFm();
   });
   el.fm.addEventListener("input", (e) => {
-    const t = /** @type {HTMLInputElement} */ (e.target);
-    const value = evaluateKamas(t.value);
-    if (t === el.runes) {
-      draft.runes = isKamas(value) ? value : 0;
-    } else if (t.dataset.bal) {
-      const key = /** @type {"kb"|"rb"|"ka"|"ra"} */ (t.dataset.bal);
-      if (isKamas(value)) draft.balance[key] = value;
-      else delete draft.balance[key];
-      syncBalance();
+    const input = /** @type {HTMLInputElement} */ (e.target);
+    if (input === el.runes) draft.typeRunes(amountIn(input));
+    else if (input.dataset.bal) {
+      draft.typeBalance(balanceKey(input), amountIn(input));
+      showFm();
     }
-    updatePreview();
-  });
-  /** Writes the FM cost and the balance in their fields. */
-  function syncFm() {
-    for (const input of /** @type {HTMLInputElement[]} */ ($$("[data-bal]", el.fm))) {
-      const amount = draft.balance[/** @type {"kb"|"rb"|"ka"|"ra"} */ (input.dataset.bal)];
-      input.value = amount != null ? formatKamas(amount) : "";
-    }
-    syncBalance();
-  }
-  /** Updates the live difference and shows it, read only, in the FM cost once it is set. */
-  function syncBalance() {
-    const { text, calc, cls } = balanceSummary();
-    el.balance.textContent = text;
-    el.balance.className = cls;
-    // A usable amount already shows in the cost field: only the "after is higher" warning shows.
-    el.balance.hidden = cls !== "neg";
-    el.runes.title = calc; // the subtraction, on hover
-    el.runes.readOnly = balanceFm() != null;
-    el.runes.value = runesValue();
-  }
-  /**
-   * What the amounts typed decide: the investment; the button that brings the computed cost back,
-   * when the field has another one; and how many ingredients still have no price.
-   */
-  function syncComputed() {
-    const total = investment();
-    $(".num", el.investment).textContent = Number.isNaN(total) ? "—" : formatKamas(total);
-    el.runes.classList.toggle("none", !runesTotal());
-    const missing = crafting() && draft.craftItem ? recipeCost(draft.craftItem.recipe, priceOf).missing : 0;
-    el.missing.textContent = missing ? `${missing} sans prix` : "";
-    const use = $("#r-use", el.recipe);
-    if (use) {
-      const computed = ingredientsTotal();
-      $("#r-tot", use).textContent = formatKamas(computed);
-      use.hidden = draft.costFollowsRecipe || !computed || evaluateKamas(el.cost.value) === computed;
-    }
-  }
-  el.recipe.addEventListener(
-    "toggle",
-    (e) => {
-      const fold = /** @type {HTMLDetailsElement} */ (e.target);
-      if (fold.dataset?.fold) draft.open = fold.open;
-    },
-    true,
-  );
-  closeOnClickOutside(
-    () => /** @type {HTMLDetailsElement[]} */ ($$("details.fold[open]", form)),
-    (fold) => (fold.open = false),
-  );
-  function refreshTotals() {
-    if (draft.costFollowsRecipe && draft.craftItem && crafting()) showCost(ingredientsTotal());
-    updatePreview();
-  }
-  /**
-   * Changes the number of crafts. Ingredient quantities, the computed cost, and the
-   * cost and planned sale already typed follow; the FM cost, a total, does not.
-   * @param {string} raw
-   */
-  function setQuantity(raw) {
-    const n = Number(raw.trim());
-    if (!Number.isInteger(n) || n < 1 || n > LOT_MAX || n === draft.qty) return;
-    const ratio = n / draft.qty;
-    draft.qty = n;
-    $$("td[data-q]", el.recipe).forEach((td) => {
-      td.textContent = `${Number(td.dataset.q) * n}×`;
-    });
-    syncLot();
-    const scale = (/** @type {HTMLInputElement} */ input) => {
-      const v = evaluateKamas(input.value);
-      if (input.value.trim() && isKamas(v)) input.value = formatKamas(Math.round(v * ratio));
-    };
-    scale(el.expected);
-    if (!draft.costFollowsRecipe) scale(el.cost);
-    refreshTotals();
-  }
-  el.recipe.addEventListener("click", (e) => {
-    if (!(/** @type {HTMLElement} */ (e.target).closest("#r-use"))) return;
-    draft.costFollowsRecipe = true;
-    refreshTotals();
+    showAmounts();
   });
 
-  // ----- amounts + preview -----
+  // ----- amounts -----
   el.cost.addEventListener("input", () => {
-    if (draft.craftItem) draft.costFollowsRecipe = false;
-    updatePreview();
+    draft.typeCost(amountIn(el.cost));
+    showAmounts();
   });
-  el.expected.addEventListener("input", updatePreview);
+  el.expected.addEventListener("input", () => {
+    draft.expected = amountIn(el.expected);
+    showAmounts();
+  });
   el.tax.addEventListener("change", () => {
     saveTaxPreference(el.tax.value);
-    updatePreview();
+    showAmounts();
   });
-  function updatePreview() {
-    const cost = investment();
-    const expected = evaluateKamas(el.expected.value);
-    // The recipe, the last trade or a calculation can make a refused amount right without typing in it.
-    if (isKamas(cost)) clearInvalid(el.cost);
-    if (isKamas(expected)) clearInvalid(el.expected);
-    syncComputed();
-    const planned = { cost, expected, sold: false, soldPrice: null, ...taxFromChoice(el.tax.value) };
-    if (Number.isNaN(cost) || Number.isNaN(expected)) {
-      el.preview.textContent = "—";
-      el.preview.className = "num";
-      return;
-    }
-    // After the auction tax, which is not spelled out.
-    const p = profit(/** @type {import("../domain/trade.js").Trade} */ (planned));
-    el.preview.textContent = `${formatKamas(p)} (${formatPercent(ratioPercent(p, cost))})`;
-    el.preview.className = `num ${signClass(p)}`;
-  }
 
-  // ----- submit -----
-  function reset() {
+  // ----- starting again -----
+  /** Empties the fields; the draft is shown by the caller. */
+  function clear() {
     form.reset();
+    draft.clear();
+    recipeOpen = false;
     [el.item, el.date, el.cost, el.expected].forEach(clearInvalid);
     el.body.scrollTop = 0;
-    prefilled = {};
     el.date.value = todayIso();
     el.tax.value = loadTaxPreference();
-    Object.assign(draft, {
-      catChosen: false,
-      bought: "",
-      craftItem: null,
-      unitPrices: {},
-      runes: 0,
-      balance: {},
-      qty: 1,
-      costFollowsRecipe: true,
-      open: false,
-    });
     el.fmFold.open = false;
-    syncFm();
-    setCategory(draft.cat);
     showLastSale();
   }
-  /**
-   * Fills the form from a past trade to record it again ("Refaire"): same item, type, planned
-   * price and auction tax, dated today and not sold. A craft keeps its number of crafts and FM
-   * cost; ingredients take the remembered prices, else the ones paid then. Its cost follows the
-   * recipe when it did on that trade, else it is the amount typed then. A bought item keeps its
-   * purchase price and FM cost.
-   * @param {import("../domain/trade.js").Trade} trade
-   */
+  function reset() {
+    clear();
+    showFmFields();
+    showDraft();
+  }
+  /** "Refaire": fills the form from a past trade, dated today and not sold. @param {Trade} trade */
   function fill(trade) {
-    reset();
+    clear();
     el.item.value = trade.item;
-    setCategory(trade.cat);
-    syncItem();
-    el.expected.value = formatKamas(trade.expected);
     el.tax.value = newTradeTaxChoice(trade);
-    const { cost, runes } = splitCost(trade);
-    draft.runes = prefilled.runes = runes;
-    const item = draft.craftItem;
-    const withRecipe = Boolean(item && crafting() && trade.recipe?.length);
-    if (item && withRecipe) {
-      const [firstId, firstQty] = item.recipe[0];
-      const line = trade.recipe.find(([id]) => id === firstId);
-      const qty = line ? line[1] / firstQty : 1;
-      draft.qty = Number.isInteger(qty) && qty >= 1 && qty <= LOT_MAX ? qty : 1;
-      for (const [id, , price] of trade.recipe) {
-        if (price != null && state.get().prices[id] == null) draft.unitPrices[id] = price;
-      }
-      const pastTotal = trade.recipe.reduce((s, [, q, p]) => s + q * (p ?? 0), 0);
-      draft.costFollowsRecipe = pastTotal === cost;
-    } else draft.costFollowsRecipe = false;
-    const followed = withRecipe && draft.costFollowsRecipe && ingredientsTotal();
-    el.cost.value = formatKamas(followed || cost);
-    syncFm();
-    renderRecipe();
-    updatePreview();
+    draft.fill(trade, craftItemOf(trade.item));
+    showLastSale();
+    showFmFields();
+    showDraft();
     form.scrollIntoView({ block: "nearest", behavior: "smooth" });
     el.cost.focus();
   }
@@ -517,6 +329,8 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     reset();
     el.item.focus();
   });
+
+  // ----- submit -----
   /** Where a refused field shows. The sale date of a trade already sold is today's: only the date can be wrong. */
   const inputs = {
     item: el.item,
@@ -530,32 +344,18 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     runAction(
       el.submit,
       async () => {
-        const sold = el.sold.checked;
-        const expected = evaluateKamas(el.expected.value);
-        /** @type {Omit<import("../domain/trade.js").Trade, "id">} */
-        const trade = {
-          date: el.date.value || todayIso(),
+        const trade = draft.toTrade({
           item: el.item.value,
-          cat: draft.cat,
-          cost: investment(),
-          expected,
-          sold,
-          soldPrice: sold ? expected : null,
-          soldDate: sold ? todayIso() : null,
-          ...taxFromChoice(el.tax.value),
-        };
-        if (runesTotal()) trade.runes = runesTotal();
-        if (crafting() && draft.craftItem) {
-          trade.recipe = draft.craftItem.recipe.map(([id, qty]) => [id, qty * draft.qty, priceOf(id) ?? null]);
-          trade.runes = runesTotal();
-          if (draft.qty > 1) trade.qty = draft.qty;
-        }
+          date: el.date.value || todayIso(),
+          tax: taxFromChoice(el.tax.value),
+          soldOn: el.sold.checked ? todayIso() : null,
+        });
         if (trade.item.trim() && !isKamas(trade.cost)) {
           // Named as on the form, where the investment is not a field of its own.
           throw new ActionError(
             `${costName()} : montant illisible, écris par ex. 1.8m ou 1 800 000.`,
             undefined,
-            isKamas(expected) ? ["cost"] : ["cost", "expected"],
+            isKamas(trade.expected) ? ["cost"] : ["cost", "expected"],
           );
         }
         const { trade: saved, warning } = await actions.addTrade(trade, draft.unitPrices);
@@ -577,19 +377,16 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
     fill,
     recipe: {
       current() {
-        const item = draft.craftItem;
-        if (!item || !crafting()) return null;
+        const item = draft.crafted;
+        if (!item) return null;
         const { catalog } = state.get();
         const ingredients = item.recipe.map(([id]) => ({ id, name: catalog.ingredientName(id) }));
         return { id: item.id, ingredients };
       },
       costName,
       setUnitPrices(prices) {
-        Object.assign(draft.unitPrices, prices);
-        draft.costFollowsRecipe = true;
-        showCost(ingredientsTotal());
-        renderRecipe();
-        updatePreview();
+        draft.setUnitPrices(prices);
+        showDraft();
       },
     },
   };

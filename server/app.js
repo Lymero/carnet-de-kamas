@@ -6,6 +6,7 @@
  *   GET    /api/info          { app, store: "file" }: lets the page detect the API
  *   GET    /api/trades        { trades: { <id>: document } }
  *   PUT    /api/trades/<id>   body: document               → 204
+ *   PATCH  /api/trades        body: { trades: { <id>: document } }, in one write → 204
  *   DELETE /api/trades/<id>                                → 204
  *   GET    /api/prices        { p: { <ingredientId>: price } }
  *   PATCH  /api/prices        body: { p: { <ingredientId>: price } }, merged → 204
@@ -38,6 +39,8 @@ export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; " +
   "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const BODY_LIMIT = 1024 * 1024;
+/** An import: tens of thousands of trades. */
+const BULK_BODY_LIMIT = 16 * 1024 * 1024;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CLIENT_ID = /^[A-Za-z0-9-]{1,64}$/;
 const KEEP_ALIVE_MS = 25_000;
@@ -107,6 +110,16 @@ export function createApp({ root, store = null }) {
         if (!ID.test(id)) throw new HttpError(400, "Invalid trade id");
         if (!isRecord(doc)) throw new HttpError(400, "A trade must be a JSON object");
         await store.putTrade(id, doc);
+        broadcast(writer);
+        return sendEmpty(res);
+      }
+      case "PATCH trades": {
+        const body = await readJson(req, BULK_BODY_LIMIT);
+        const docs = isRecord(body) ? body.trades : null;
+        if (!isRecord(docs) || !Object.entries(docs).every(([key, doc]) => ID.test(key) && isRecord(doc))) {
+          throw new HttpError(400, "Trades must be { trades: { <id>: document } }");
+        }
+        await store.putTrades(docs);
         broadcast(writer);
         return sendEmpty(res);
       }
@@ -193,10 +206,11 @@ function checkSameOrigin(req, server) {
 }
 
 /**
- * Reads a JSON request body (at most 1 MiB, Content-Type application/json).
+ * Reads a JSON request body (Content-Type application/json).
  * @param {import("node:http").IncomingMessage} req
+ * @param {number} [limit]  in bytes
  */
-async function readJson(req) {
+async function readJson(req, limit = BODY_LIMIT) {
   if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) {
     throw new HttpError(415, "Content-Type must be application/json");
   }
@@ -204,7 +218,7 @@ async function readJson(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > BODY_LIMIT) throw new HttpError(413, "Request body too large");
+    if (size > limit) throw new HttpError(413, "Request body too large");
     chunks.push(chunk);
   }
   try {

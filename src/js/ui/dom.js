@@ -15,6 +15,18 @@ export { escapeHtml as esc } from "../domain/text.js";
 export const $ = (selector, root = document) => root.querySelector(selector);
 
 /**
+ * The element matching `selector` inside `root`, which must be there.
+ * @param {string} selector
+ * @param {ParentNode} [root]
+ * @returns {HTMLElement}
+ */
+export function need(selector, root = document) {
+  const el = $(selector, root);
+  if (!el) throw new Error(`Missing element: ${selector}`);
+  return el;
+}
+
+/**
  * All elements matching `selector` inside `root`.
  * @param {string} selector
  * @param {ParentNode} [root]
@@ -130,7 +142,7 @@ export async function runAction(button, handler, inputs = {}) {
     // Anything else is a bug: show a generic message and log it for debugging.
     if (error instanceof ActionError) {
       toast(error.message);
-      const refused = error.fields.map((field) => inputs[field]).filter(Boolean);
+      const refused = error.fields.flatMap((field) => inputs[field] ?? []);
       refused.forEach(markInvalid);
       refused[0]?.focus();
     } else {

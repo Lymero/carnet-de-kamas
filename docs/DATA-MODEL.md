@@ -56,7 +56,7 @@ including the running version's); older ones are deleted. The local server also 
 | `recipe`        | `[ingredientId, quantity, unitPrice\|null][]` | no                 | Ingredient breakdown at the time of the craft.                                         |
 | `runes`         | integer                                       | no                 | Runes / forgemagie spend included in `cost`.                                           |
 | `fmSessions`    | `{date, amount}[]`                            | no                 | How `runes` was spent, one entry per sitting; they add up to `runes`.                  |
-| `qty`           | integer 2–9999                                | no                 | Items in the lot (×10 crafts); absent means 1.                                         |
+| `qty`           | integer 1–9999                                | no                 | Items in the lot (×10 crafts); absent means 1, stored only for a lot corrected to one. |
 | `source`        | `"sheet"`                                     | no                 | Set on rows imported from a spreadsheet.                                               |
 | `schemaVersion` | integer                                       | written by the app | Currently `1`.                                                                         |
 | `updatedAt`     | ISO timestamp                                 | written by the app | Last write.                                                                            |
@@ -88,7 +88,7 @@ present, is a whole number from 1 to 9999.
 **Reading** (`normalizeTrade`): stored documents are treated as untrusted. Missing or malformed
 fields get safe defaults (an invalid `date` becomes `1970-01-01`, an invalid `soldDate` becomes
 null), malformed `recipe` lines are dropped, a non-numeric `runes` or non-string `source` is
-ignored, `fmSessions` that are malformed or do not add up to `runes` are dropped, and a `qty` that is not a whole number from 2 to 9999 is dropped. Unknown fields are kept, so a newer version's documents survive an edit by an older one.
+ignored, `fmSessions` that are malformed or do not add up to `runes` are dropped, and a `qty` that is not a whole number from 1 to 9999 is dropped. Unknown fields are kept, so a newer version's documents survive an edit by an older one.
 
 **Compatibility:** because of that defensive reading, documents written before `schemaVersion`
 existed still load. When the shape changes, bump `SCHEMA_VERSION` in `config.js`, keep

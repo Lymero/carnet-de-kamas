@@ -35,7 +35,8 @@ import { isKamas } from "./kamas.js";
  * @property {number} [runes]       Kamas spent on runes / forgemagie, part of `cost`.
  * @property {import("./fm.js").FmSession[]} [fmSessions] How `runes` was spent, one entry per
  *                                  sitting, when sessions were added; they add up to `runes`.
- * @property {number} [qty]         Number of items in the lot (×10 crafts), when more than one.
+ * @property {number} [qty]         Number of items in the lot (×10 crafts), when more than one, or
+ *                                  when corrected to one.
  *                                  `cost`, `expected`, `runes` and `soldPrice` are for the whole lot.
  * @property {string} [source]      Where the row came from: "sheet" for imported rows.
  * @property {string} [updatedAt]   ISO timestamp of the last write.
@@ -57,7 +58,7 @@ import { isKamas } from "./kamas.js";
 export function normalizeTrade(id, data) {
   const isDocument = data !== null && typeof data === "object" && !Array.isArray(data);
   const raw = /** @type {Record<string, unknown>} */ (isDocument ? data : {});
-  const num = (v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+  const num = (/** @type {unknown} */ v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
   const sold = raw.sold === true;
   /** @type {Trade} */
   const trade = {
@@ -84,7 +85,7 @@ export function normalizeTrade(id, data) {
   else delete trade.fmSessions;
   if (typeof raw.source !== "string") delete trade.source;
   if (raw.repriced !== true || trade.hdvTax !== HDV_TAX.LISTING) delete trade.repriced;
-  if (!isLotSize(raw.qty) || raw.qty === 1) delete trade.qty;
+  if (!isLotSize(raw.qty)) delete trade.qty;
   return trade;
 }
 
@@ -125,7 +126,7 @@ export function tradeProblems(t) {
   if (!item) add("item", "Indique le nom de l'objet.");
   else if (item.length > ITEM_NAME_MAX) add("item", `Nom trop long (${ITEM_NAME_MAX} caractères au plus).`);
   if (!isIsoDate(t.date)) add("date", "Date invalide.");
-  if (!Object.values(CATEGORY).includes(t.cat)) add("cat", "Type inconnu.");
+  if (!t.cat || !Object.values(CATEGORY).includes(t.cat)) add("cat", "Type inconnu.");
   if (!isKamas(t.cost)) add("cost", "Investissement illisible : écris par ex. 1.8m ou 1 800 000.");
   if (!isKamas(t.expected)) add("expected", "Vente prévue illisible : écris par ex. 2.6m.");
   if (t.sold && !isKamas(t.soldPrice)) add("soldPrice", "Prix de vente illisible.");
@@ -201,7 +202,7 @@ export function withTax(t, { hdvTax, repriced }) {
 /**
  * Realised profit for sold trades, expected profit for open ones, after the
  * auction-house tax when it applies.
- * @param {Trade} t
+ * @param {Pick<Trade, "cost"|"hdvTax"|"repriced"|"sold"|"soldPrice"|"expected">} t
  * @returns {number}
  */
 export function profit(t) {
@@ -274,10 +275,11 @@ export function splitSale(t, quantity, price, dateIso, soldId) {
 
 /**
  * New, collision-resistant document id ("t" + time + random).
+ * @param {number} [at]  when the trade is added, in ms
  * @returns {string}
  */
-export function newTradeId() {
-  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+export function newTradeId(at = Date.now()) {
+  return `t${at.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
 /**
@@ -309,6 +311,7 @@ export function dateOrder(t) {
  * @returns {Record<string, unknown>}
  */
 export function toDocument(t, now = new Date()) {
+  /** @type {Partial<Trade>} */
   const body = { ...t };
   delete body.id;
   return { ...body, schemaVersion: SCHEMA_VERSION, updatedAt: now.toISOString() };

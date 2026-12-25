@@ -105,8 +105,14 @@ async function openImage(file) {
 }
 
 /**
+ * What the reader returns, as far as it is used here.
+ * @typedef {{text: string, words: {text: string, confidence: number}[], bbox: import("../domain/purchases.js").Box}} ReaderLine
+ * @typedef {{blocks: {paragraphs: {lines: ReaderLine[]}[]}[]|null}} ReaderData
+ */
+
+/**
  * The lines the reader found, top to bottom, in screenshot pixels.
- * @param {any} data  the reader's result
+ * @param {ReaderData} data
  * @param {number} scale  how much the screenshot was enlarged
  * @returns {import("../domain/purchases.js").OcrLine[]}
  */

@@ -3,18 +3,18 @@
  * plus import from and export to a spreadsheet.
  *
  * The toolbar is rendered once per mount so the search box keeps focus while
- * typing; only the results region re-renders. The type/month/status selects sit
+ * typing; only the results region re-renders, a page of rows at a time. The type/month/status selects sit
  * in a row the filter button shows or hides, so the toolbar fits on one line.
  */
 
-import { CATEGORY, CATEGORY_LABEL } from "../../config.js";
+import { CATEGORY, CATEGORY_LABEL, HISTORY_PAGE } from "../../config.js";
 import { formatShortDate, monthKey, monthLabel } from "../../domain/dates.js";
 import { formatPercent, ratioPercent, signClass } from "../../domain/kamas.js";
 import { toTsv } from "../../domain/sheet-io.js";
 import { fmCost } from "../../domain/stats.js";
 import { normalize, plural } from "../../domain/text.js";
 import { dateOrder, lotSize, profit, salePrice } from "../../domain/trade.js";
-import { $, closest, esc, toast } from "../dom.js";
+import { $, $$, closest, esc, need, toast } from "../dom.js";
 import { categoryPill, statusDot } from "../pills.js";
 import { amountCell } from "../table.js";
 import { nextSort, sortHeader, sortRows } from "../sort.js";
@@ -34,14 +34,14 @@ const COLUMNS = [
   { key: "sold", label: "●", title: "Statut", value: (t) => (t.sold ? 1 : 0), first: -1 },
 ];
 
-/** Status filter predicates. */
+/** Status filter predicates. @type {Record<string, (t: Trade) => boolean>} */
 const STATUS = {
   open: (t) => !t.sold,
   sold: (t) => t.sold,
   loss: (t) => t.sold && profit(t) < 0,
 };
 
-/** Status filter labels, for the select and the chips. */
+/** Status filter labels, for the select and the chips. @type {Record<string, string>} */
 const STATUS_LABEL = { open: "En vente", sold: "Vendus", loss: "Ventes à perte" };
 
 const CROSS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>`;
@@ -79,10 +79,12 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
   /** @type {HTMLElement} */ let root;
   /** @type {import("../../state.js").AppState} */ let current;
   /** Filters and sort survive switching tabs. */
-  const filters = { text: "", cat: "", month: "", status: "" };
+  const filters = { text: "", cat: /** @type {Trade["cat"]|""} */ (""), month: "", status: "" };
   let sort = { key: "date", dir: -1 };
   /** Whether the filter row is shown; survives switching tabs like the filters. */
   let filtersOpen = false;
+  /** How many rows are shown at most; back to one page when the filters or the sort change. */
+  let limit = HISTORY_PAGE;
 
   /** Number of select filters in use (the search box is always visible, so it doesn't count). */
   const activeFilterCount = () => [filters.cat, filters.month, filters.status].filter(Boolean).length;
@@ -97,7 +99,7 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
     btn.classList.toggle("active", n > 0);
     btn.title = n ? `Filtres (${n} actif${n > 1 ? "s" : ""})` : "Filtres";
     btn.setAttribute("aria-label", btn.title);
-    $(".count", btn).textContent = n ? String(n) : "";
+    need(".count", btn).textContent = n ? String(n) : "";
     row.hidden = !filtersOpen;
     const clear = $("#h-q-clear", root);
     if (clear) clear.hidden = !filters.text;
@@ -128,7 +130,7 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
   /**
    * Empties the given filters ("text" is the search box), then refreshes the list.
    * Focus goes to the search box, as the chip or button clicked may be gone.
-   * @param {("text"|"cat"|"month"|"status")[]} fields
+   * @param {(keyof typeof filters)[]} fields
    */
   function clearFilters(fields) {
     const ids = { text: "h-q", cat: "h-cat", month: "h-month", status: "h-status" };
@@ -136,9 +138,15 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
       filters[field] = "";
       /** @type {HTMLInputElement|HTMLSelectElement} */ ($(`#${ids[field]}`, root)).value = "";
     }
+    refilter();
+    need("#h-q", root).focus();
+  }
+
+  /** The filters changed: shows the first page of what they leave. */
+  function refilter() {
+    limit = HISTORY_PAGE;
     syncFilterToggle();
     renderResults();
-    /** @type {HTMLInputElement} */ ($("#h-q", root)).focus();
   }
 
   /** @returns {Trade[]} */
@@ -185,7 +193,7 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
   }
 
   function renderResults() {
-    const out = $("#h-results", root);
+    const out = need("#h-results", root);
     const rows = sortRows(visibleTrades(), COLUMNS, sort, (a, b) => dateOrder(b).localeCompare(dateOrder(a)));
     if (!rows.length) {
       out.innerHTML = `<div class="empty">${
@@ -198,6 +206,7 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
     out.innerHTML = `<div class="scroll pinned"><table class="grid">
       <thead>${sortHeader(COLUMNS, sort, '<th class="redo" aria-label="Refaire"></th>')}</thead>
       <tbody>${rows
+        .slice(0, limit)
         .map((t) => {
           const p = profit(t);
           // A planned sale is not a result yet: greyed, so real profit stands out.
@@ -218,7 +227,11 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
         })
         .join("")}</tbody>
       <tfoot>${totalsRow(rows, true)}${totalsRow(rows, false)}</tfoot>
-    </table></div>`;
+    </table></div>${
+      rows.length > limit
+        ? `<div class="more"><span class="hint">${limit} opérations affichées sur ${rows.length}</span><button type="button" class="btn" data-act="more">Afficher la suite</button></div>`
+        : ""
+    }`;
   }
 
   async function copyExport() {
@@ -235,9 +248,10 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
 
   /** @param {MouseEvent} e */
   function onClick(e) {
-    const sortBtn = closest(e, "[data-sort]");
-    if (sortBtn) {
-      sort = nextSort(sort, sortBtn.dataset.sort, COLUMNS);
+    const key = closest(e, "[data-sort]")?.dataset.sort;
+    if (key) {
+      sort = nextSort(sort, key, COLUMNS);
+      limit = HISTORY_PAGE;
       return renderResults();
     }
     const act = closest(e, "[data-act]")?.dataset.act;
@@ -249,6 +263,13 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
     if (act === "reset") return clearFilters(["text", "cat", "month", "status"]);
     const chip = closest(e, "[data-clear]");
     if (chip) return clearFilters([/** @type {"cat"|"month"|"status"} */ (chip.dataset.clear)]);
+    if (act === "more") {
+      const shown = limit;
+      limit += HISTORY_PAGE;
+      renderResults();
+      // The button may be gone: go on from the first row added.
+      return $$("#h-results tr[data-id]", root)[shown]?.focus();
+    }
     if (act === "import") return openImport();
     if (act === "export") return copyExport();
     const row = closest(e, "tr[data-id]");
@@ -257,32 +278,38 @@ export function createHistoryView({ openEditor, openImport, openCopy, redo }) {
     if (act === "redo") redo(trade);
     else openEditor(trade);
   }
+  /** @param {Event} e */
   function onInput(e) {
-    if (e.target.id !== "h-q") return;
-    filters.text = e.target.value;
-    syncFilterToggle();
-    renderResults();
+    const target = /** @type {HTMLInputElement} */ (e.target);
+    if (target.id !== "h-q") return;
+    filters.text = target.value;
+    refilter();
   }
+  /** @param {Event} e */
   function onChange(e) {
-    const field = { "h-cat": "cat", "h-month": "month", "h-status": "status" }[e.target.id];
-    if (!field) return;
-    filters[field] = e.target.value;
-    syncFilterToggle();
-    renderResults();
+    const { id, value } = /** @type {HTMLSelectElement} */ (e.target);
+    if (id === "h-cat") filters.cat = /** @type {typeof filters.cat} */ (value);
+    else if (id === "h-month") filters.month = value;
+    else if (id === "h-status") filters.status = value;
+    else return;
+    refilter();
   }
+  /** @param {KeyboardEvent} e */
   function onKeydown(e) {
-    if (e.key === "Escape" && e.target.id === "h-q" && filters.text) {
+    const target = /** @type {HTMLElement} */ (e.target);
+    if (e.key === "Escape" && target.id === "h-q" && filters.text) {
       e.preventDefault();
       return clearFilters(["text"]);
     }
-    if (e.key !== "Enter" || !e.target.matches("tr[data-id]")) return;
+    if (e.key !== "Enter" || !target.matches("tr[data-id]")) return;
     e.preventDefault(); // otherwise the same Enter submits the editor that just opened
-    e.target.click();
+    target.click();
   }
 
   return {
     mount(el) {
       root = el;
+      limit = HISTORY_PAGE;
       root.addEventListener("click", onClick);
       root.addEventListener("input", onInput);
       root.addEventListener("change", onChange);

@@ -73,7 +73,7 @@ const LOOSE_LOT = /(\d{1,5}|[lItLi|!])\s*[x×X]\s*[[({|]?\s*(.+?)\s*[\])}|]?\s*$
  */
 const LOT_SIZES = [1, 10, 100, 1000];
 
-/** Letters the reader takes for digits. */
+/** Letters the reader takes for digits. @type {Record<string, string>} */
 const DIGIT_LOOKALIKES = { O: "0", o: "0", I: "1", l: "1", "|": "1", S: "5", B: "8" };
 
 /** Below this confidence (0 to 100), a digit of the price is flagged. */

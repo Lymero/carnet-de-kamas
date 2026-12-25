@@ -10,7 +10,7 @@
     "moduleResolution": "bundler",
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true
   },
   "include": ["src/js/**/*.js"]

@@ -61,29 +61,30 @@ test("an unreadable data file is reported and never written over", async ({ page
   expect(await callsOf(page)).not.toContain("write_data");
 });
 
-test("an import stopped by a failed write resumes with the rows left, none twice", async ({ page }) => {
+test("an import whose write fails saves nothing and can be tried again, no row twice", async ({ page }) => {
   await installFakeDesktop(page, { text: null });
   await openApp(page, { catalog: false });
-  // The disk fills up after the first row.
+  // The disk is full the first time.
   await page.evaluate(() => {
     const { core } = window.__TAURI__;
     const invoke = core.invoke;
     let writes = 0;
     core.invoke = async (command, args) => {
-      if (command === "write_data" && (writes += 1) === 2) throw new Error("disk full");
+      if (command === "write_data" && (writes += 1) === 1) throw new Error("disk full");
       return invoke(command, args);
     };
   });
   await page.click('#tabs a[data-v="historique"]');
   await page.getByRole("button", { name: "Importer depuis Sheets" }).click();
-  // Two identical rows: a retry from the start would add the first one again.
+  // Two identical rows: both are imported, once.
   const lines = ["Cape", "Cape", "Gelano"].map((item) => `2026-03-01;${item};1000;2000`);
   await page.fill("#i-text", ["Date;Item;Investissement;Vente", ...lines].join("\n"));
   await page.getByRole("button", { name: "Importer", exact: true }).click();
-  await expect(page.locator("#i-sum")).toHaveText(/arrêt : .*disk full.* · 2 lignes restantes$/);
+  await expect(page.locator("#i-sum")).toContainText("disk full");
+  expect(await page.evaluate(() => window.__desktopFile)).toBeNull();
 
   await page.getByRole("button", { name: "Réessayer" }).click();
-  await expect(page.locator(".toast")).toContainText("2 opérations importées");
+  await expect(page.locator(".toast")).toContainText("3 opérations importées");
   await expect(page.getByRole("dialog")).toBeHidden();
   const items = Object.values((await fileOf(page)).trades).map((trade) => trade.item);
   expect(items.sort()).toEqual(["Cape", "Cape", "Gelano"]);

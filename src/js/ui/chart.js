@@ -33,7 +33,7 @@ export function monthlyProfitChart(months) {
   max = Math.ceil(max / step) * step;
   min = Math.floor(min / step) * step;
 
-  const y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
+  const y = (/** @type {number} */ v) => T + ((max - v) / (max - min)) * (H - T - B);
   const band = (W - L - R) / Math.max(1, months.length);
 
   let grid = "";

@@ -27,6 +27,15 @@ export function balanceSpent({ kb, rb, ka, ra }) {
   return (kb ?? 0) + (rb ?? 0) - (ka ?? 0) - (ra ?? 0);
 }
 
+/**
+ * The FM cost a balance gives; null while it gives none, or when "after" is higher.
+ * @param {FmBalance} balance
+ */
+export function balanceCost(balance) {
+  const spent = balanceSpent(balance);
+  return spent != null && spent >= 0 ? spent : null;
+}
+
 /** @param {FmSession[]} sessions @returns {number} */
 const totalOf = (sessions) => sessions.reduce((sum, s) => sum + s.amount, 0);
 

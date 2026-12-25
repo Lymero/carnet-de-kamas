@@ -282,6 +282,32 @@ test("planned amounts are apart from the real ones, in the rows and in the total
   await expect(totals).toHaveCount(1);
 });
 
+test("a long list shows a page at a time, with totals and search over all of it", async ({ page }) => {
+  const lines = Array.from({ length: 248 }, (_, i) => ["2026-03-01", `Cape ${i}`, 1000, 2000]);
+  const paste = [["Date", "Item", "Investissement", "Vente"], ...lines].map((cells) => cells.join(TAB)).join("\n");
+  await page.getByRole("button", { name: "Importer depuis Sheets" }).click();
+  await page.fill("#i-text", paste);
+  await page.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(rows(page)).toHaveCount(100);
+  await expect(page.locator("#h-results tfoot")).toContainText("250 opérations en vente");
+  await expect(page.locator("#h-results .more")).toContainText("100 opérations affichées sur 250");
+
+  // The keyboard goes on from the first row added.
+  const more = page.getByRole("button", { name: "Afficher la suite" });
+  await more.click();
+  await expect(rows(page)).toHaveCount(200);
+  await expect(rows(page).nth(100)).toBeFocused();
+  await more.click();
+  await expect(rows(page)).toHaveCount(250);
+  await expect(more).toHaveCount(0);
+
+  // The search reaches rows that were not shown, and starts again from one page.
+  await page.fill("#h-q", "cape 0");
+  await expect(rows(page)).toHaveCount(1);
+  await page.fill("#h-q", "");
+  await expect(rows(page)).toHaveCount(100);
+});
+
 test("the headers and totals stay in view while the page scrolls", async ({ page }) => {
   const lines = Array.from({ length: 40 }, (_, i) => ["2026-03-01", `Cape ${i}`, 1000 + i, 2000]);
   const paste = [["Date", "Item", "Investissement", "Vente"], ...lines].map((cells) => cells.join(TAB)).join("\n");

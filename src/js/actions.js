@@ -11,7 +11,7 @@ import { describeStoreError } from "./data/store.js";
 import { isIsoDate } from "./domain/dates.js";
 import { fmSessions, withFmSessions } from "./domain/fm.js";
 import { isKamas } from "./domain/kamas.js";
-import { lotSize, newTradeId, splitSale, tradeProblems, withTax } from "./domain/trade.js";
+import { lotSize, newTradeId, salePrice, splitSale, tradeProblems, withTax } from "./domain/trade.js";
 
 /** @typedef {import("./domain/trade.js").Trade} Trade */
 /** @typedef {Omit<Trade, "id">} TradeDraft */
@@ -28,16 +28,6 @@ export class ActionError extends Error {
     this.name = "ActionError";
     this.cause = cause;
     this.fields = fields;
-  }
-}
-
-/** An import that stopped part-way. The first `saved` drafts were written. */
-export class ImportError extends ActionError {
-  /** @param {string} message @param {number} saved @param {unknown} [cause] */
-  constructor(message, saved, cause) {
-    super(message, cause);
-    this.name = "ImportError";
-    this.saved = saved;
   }
 }
 
@@ -62,17 +52,22 @@ const SALE_FIELDS = /** @type {const} */ ([
 ]);
 
 /**
- * @param {{store: import("./data/store.js").TradeStore, state: ReturnType<typeof import("./state.js").createState>}} deps
+ * @param {{store: import("./data/store.js").TradeStore, state: import("./state.js").State}} deps
  */
 export function createActions({ store, state }) {
-  /** Validates then saves; wraps storage errors. @param {Trade} trade */
-  async function persist(trade) {
-    check(trade);
+  /** Runs a storage operation; its failure becomes an `ActionError`. @param {() => Promise<void>} operation */
+  async function stored(operation) {
     try {
-      await store.save(trade);
+      await operation();
     } catch (error) {
       throw new ActionError(describeStoreError(error), error);
     }
+  }
+
+  /** Validates then saves. @param {Trade} trade */
+  async function persist(trade) {
+    check(trade);
+    await stored(() => store.save(trade));
     return trade;
   }
 
@@ -83,9 +78,9 @@ export function createActions({ store, state }) {
    */
   async function rememberPrices(changes) {
     const current = state.get().prices;
-    const updates = Object.fromEntries(
-      Object.entries(changes).filter(([id, price]) => isKamas(price) && current[id] !== price),
-    );
+    /** @type {Record<string, number>} */
+    const updates = {};
+    for (const [id, price] of Object.entries(changes)) if (isKamas(price) && current[id] !== price) updates[id] = price;
     if (!Object.keys(updates).length) return;
     state.set({ prices: { ...current, ...updates } });
     try {
@@ -108,40 +103,25 @@ export function createActions({ store, state }) {
       await rememberPrices(unitPrices);
       return { trade, warning: null };
     } catch (error) {
-      return { trade, warning: error.message };
+      return { trade, warning: /** @type {Error} */ (error).message };
     }
   }
 
   /** @param {string} id */
-  async function removeTrade(id) {
-    try {
-      await store.remove(id);
-    } catch (error) {
-      throw new ActionError(describeStoreError(error), error);
-    }
-  }
+  const removeTrade = (id) => stored(() => store.remove(id));
 
   /**
-   * Saves imported rows one at a time, in order, so that progress can be shown and a
-   * failure leaves a known prefix saved. It stops at the first failure with an
-   * `ImportError` saying how many were saved,
-   * so a retry can resume with `drafts.slice(error.saved)`.
+   * Saves imported rows in one write, so that a failure leaves none of them saved.
    * @param {TradeDraft[]} drafts
-   * @param {(done: number, total: number) => void} [onProgress]
    * @returns {Promise<number>} number saved
    */
-  async function importDrafts(drafts, onProgress = () => {}) {
-    let done = 0;
-    for (const draft of drafts) {
-      try {
-        await persist({ ...draft, id: newTradeId() });
-      } catch (error) {
-        throw new ImportError(`${done} importées, puis arrêt : ${error.message}`, done, error);
-      }
-      done += 1;
-      onProgress(done, drafts.length);
-    }
-    return done;
+  async function importDrafts(drafts) {
+    // Ids a millisecond apart: distinct, and in the order of the rows (see `addedAt`).
+    const now = Date.now();
+    const trades = drafts.map((draft, i) => ({ ...draft, id: newTradeId(now + i) }));
+    check(...trades);
+    await stored(() => store.saveAll(trades));
+    return trades.length;
   }
 
   /**
@@ -184,10 +164,10 @@ export function createActions({ store, state }) {
   async function undoSale(trade, sold) {
     const find = (/** @type {string} */ id) => state.get().trades.find((t) => t.id === id);
     const same = (/** @type {Trade|undefined} */ now, /** @type {Trade} */ then) =>
-      Boolean(now) && SALE_FIELDS.every((field) => now[field] === then[field]);
+      now !== undefined && SALE_FIELDS.every((field) => now[field] === then[field]);
     const split = sold.id !== trade.id;
     const rest = split
-      ? splitSale(trade, lotSize(sold), sold.soldPrice, sold.soldDate ?? trade.date, sold.id).rest
+      ? splitSale(trade, lotSize(sold), salePrice(sold), sold.soldDate ?? trade.date, sold.id).rest
       : null;
     if (!same(find(sold.id), sold) || (rest && !same(find(rest.id), rest))) {
       throw new ActionError("Cette vente a changé depuis : corrige-la dans l'Historique.");

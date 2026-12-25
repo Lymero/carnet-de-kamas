@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ItemCatalog, recipeCost } from "../src/js/data/catalog.js";
+import { ItemCatalog } from "../src/js/data/catalog.js";
+import { recipeCost } from "../src/js/domain/entry-draft.js";
 
 const data = {
   types: ["Cape", "Chapeau", "Ressource"],
@@ -39,8 +40,8 @@ test("suggest puts own items first, then prefix matches, then substring matches"
 test("recipeCost sums priced ingredients and counts missing ones", () => {
   const prices = { 10: 1_000 };
   assert.deepEqual(
-    recipeCost(data.recipes[1], (id) => prices[id], 500),
-    { total: 8_500, missing: 1 },
+    recipeCost(data.recipes[1], (id) => prices[id]),
+    { total: 8_000, missing: 1 },
   );
 });
 

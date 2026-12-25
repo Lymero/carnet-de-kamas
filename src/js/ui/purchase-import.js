@@ -144,6 +144,7 @@ export function mountPurchaseImport({ dialog, form, recipe }) {
 
   /** @param {File[]} files */
   function addFiles(files) {
+    /** @type {File[]} */
     const accepted = [];
     for (const file of files) {
       if (!SCREENSHOTS.TYPES.includes(file.type)) {
