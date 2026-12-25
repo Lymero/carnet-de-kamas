@@ -13,6 +13,7 @@
     "test:py": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "test:e2e": "playwright test",
     "test:desktop": "playwright test -c playwright.desktop.config.js",
+    "test:update": "node tests/desktop/install-update.js",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/js/**\" --test-coverage-include=\"server/**\" --test-coverage-lines=90 --test-coverage-branches=85 \"tests/**/*.test.js\"",
     "lint": "eslint .",
     "typecheck": "tsc -p jsconfig.json",

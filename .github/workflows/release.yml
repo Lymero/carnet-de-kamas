@@ -121,9 +121,36 @@ jobs:
           # parallel builds never race to edit it.
           uploadUpdaterJson: false
 
-  publish:
-    # Only once every installer is uploaded, so nobody sees a half-filled release.
+  update-check:
+    # The Windows installer about to be published, tried as an update of the previous release.
     needs: [verify, build]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install the previous release, update it, and check the app opens with its data
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The draft's assets are fetched by id: the release is not yet linked to its tag.
+          fetch() {
+            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ needs.verify.outputs.release-id }}/assets" --paginate \
+              --jq ".[] | select(.name | endswith(\"$1\")) | .id")
+            test -n "$ID"
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > "$2"
+          }
+          fetch "-setup.exe" update-setup.exe
+          fetch "-setup.exe.sig" update-setup.exe.sig
+          npm run test:update -- update-setup.exe update-setup.exe.sig
+
+  publish:
+    # Only once every installer is uploaded, so nobody sees a half-filled release, and the
+    # Windows update has been tried.
+    needs: [verify, build, update-check]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

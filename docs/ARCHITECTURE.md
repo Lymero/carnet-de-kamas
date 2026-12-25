@@ -282,6 +282,16 @@ policy blocks nothing). It runs locally, before each release: on GitHub's Window
 app starts fine, but WebView2 ignores the DevTools arguments (its processes start with Tauri's
 default arguments only, whether these come from the environment or the registry policy).
 
+`npm run test:update` (`tests/desktop/install-update.js`) covers what that leaves out, the
+installer: it installs the latest earlier release on a data file, runs the new installer with the
+updater's arguments, and checks that the new version reopens with the data unchanged. Then it
+uninstalls the app, which must keep the data, and installs the new version from scratch. It needs no
+DevTools: the page asks for the backups only after reading the data file, so a backup proves that the
+window, the page and the Rust commands work. It uses the real install and data folders, so it refuses
+to run outside CI. It starts the installer itself, so the app's own check for updates and download
+are not covered.
+
 CI (`.github/workflows/ci.yml`) runs `check` and coverage on Node 22 and 24, the browser tests,
-and on Windows `check:rust` and a build of the app, on every push to `main` and every pull
-request. The release workflow builds the installers for the three systems.
+and on Windows `check:rust`, a build of the installer and `test:update`, on every push to `main`
+and every pull request. The release workflow builds the installers for the three systems, and
+publishes them only once `test:update` has passed on the Windows one, its update signature included.

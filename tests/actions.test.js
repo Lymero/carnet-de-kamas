@@ -240,6 +240,20 @@ test("FM sessions are added to a recorded trade, and removed", async () => {
   await assert.rejects(actions.addFmSession("gone", session), /n'existe plus/);
 });
 
+test("of several FM sessions on one date, only the one chosen is removed", async () => {
+  const { state, actions } = setup();
+  const { trade } = await actions.addTrade(draft);
+  const date = "2026-11-20";
+  for (const amount of [100_000, 250_000, 250_000]) await actions.addFmSession(trade.id, { date, amount });
+  const amounts = () => state.get().trades[0].fmSessions.map((s) => s.amount);
+
+  await actions.removeFmSession(trade.id, { date, amount: 250_000 });
+  assert.deepEqual(amounts(), [100_000, 250_000], "one of two equal sessions stays");
+  await actions.removeFmSession(trade.id, { date, amount: 250_000 });
+  assert.deepEqual(amounts(), [100_000]);
+  assert.equal(state.get().trades[0].cost, draft.cost + 100_000);
+});
+
 test("an FM session without a readable cost or date is refused, naming the field", async () => {
   const { state, actions } = setup();
   const { trade } = await actions.addTrade(draft);

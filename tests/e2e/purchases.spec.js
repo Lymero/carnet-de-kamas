@@ -126,6 +126,36 @@ test("reads a light chat theme as well, picked as a file", async ({ page }) => {
   expect(await rows(page).filter({ hasText: "à vérifier" }).count()).toBeLessThan(6);
 });
 
+test("a screenshot dropped on the form is read; other things dropped are left alone", async ({ page }) => {
+  await openApp(page, { catalog: false });
+  const bytes = readFileSync(shot("chat-cut-right.png")).toString("base64");
+  const data = await page.evaluateHandle(async (bytes) => {
+    const blob = await (await fetch(`data:image/png;base64,${bytes}`)).blob();
+    const data = new DataTransfer();
+    data.items.add(new File([blob], "chat.png", { type: "image/png" }));
+    return data;
+  }, bytes);
+  const text = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "1 000");
+    return data;
+  });
+  const form = page.locator("#addForm");
+
+  await form.dispatchEvent("dragover", { dataTransfer: text });
+  await expect(form).not.toHaveClass(/drop-over/);
+  await form.dispatchEvent("dragover", { dataTransfer: data });
+  await expect(form).toHaveClass(/drop-over/);
+  await form.dispatchEvent("dragleave");
+  await expect(form).not.toHaveClass(/drop-over/);
+
+  await form.dispatchEvent("dragover", { dataTransfer: data });
+  await form.dispatchEvent("drop", { dataTransfer: data });
+  await expect(form).not.toHaveClass(/drop-over/);
+  await waitForReading(page, 2);
+  expect(await cost(page)).toBe(967 * 2);
+});
+
 test("a second screenshot adds to the first, without the lines both show", async ({ page }) => {
   await openApp(page, { catalog: false });
   await paste(page, "chat-top.png");
