@@ -237,6 +237,7 @@ test("when the filters match nothing, the empty message offers to clear them", a
 
 test("keyboard: / searches, Escape clears the search, N starts a new trade", async ({ page }) => {
   await page.click('#tabs a[data-v="en-cours"]');
+  await expect(page.locator('#tabs a[data-v="en-cours"]')).toHaveAttribute("aria-current", "page");
   await page.locator("body").press("/");
   await expect(page.locator("#h-q")).toBeFocused();
   await expect(page.locator('#tabs a[data-v="historique"]')).toHaveAttribute("aria-current", "page");

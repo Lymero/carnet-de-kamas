@@ -122,4 +122,5 @@ Date | Item | Catégorie | Investissement | Vente potentielle | Bénéfice | Bé
 The first eight columns are the original spreadsheet's, so old and new pastes import the same
 way. _Bénéfice_ is realised for sold rows and expected otherwise, after the tax. _Taxe HDV_ is the
 rate (`2 %`, `1 %`, `0 %`), or `2 % + prix modifié` for a `repriced` trade; on import a ticked box (`TRUE`, `VRAI`…) also means 2 %. _Prix de vente_ and _Date de vente_ are empty for unsold rows. `parseSheetPaste` reads all of them back, so an export
-re-imports without loss except for `recipe`, `runes`, `fmSessions` and `updatedAt`.
+re-imports without loss except for `recipe`, `runes`, `fmSessions` and `updatedAt`. An item name that
+starts like a formula (`=`, `+`, `-`, `@`) is exported behind an apostrophe, which the import removes.

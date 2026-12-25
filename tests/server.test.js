@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createApp } from "../server/app.js";
+import { CONTENT_SECURITY_POLICY, createApp } from "../server/app.js";
 import { backupPath, openDataFile } from "../src/js/data/data-file.js";
 import { nodeFile } from "../server/node-file.js";
 
@@ -157,6 +157,14 @@ test("API: writes are announced on the event stream with the writer's id", async
 });
 
 // ---------------------------------------------------------------- static files
+
+test("the page gets the desktop app's security policy, and no other site can frame it", async (t) => {
+  const base = await startApp(t, null);
+  assert.equal((await fetch(`${base}/`)).headers.get("content-security-policy"), CONTENT_SECURITY_POLICY);
+  const config = await readFile(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8");
+  const desktop = JSON.parse(config).app.security.csp.replace(" ipc: http://ipc.localhost", "");
+  assert.equal(CONTENT_SECURITY_POLICY, `${desktop}; frame-ancestors 'none'`);
+});
 
 test("static files are served from src/ only", async (t) => {
   const base = await startApp(t, null); // static mode: no API

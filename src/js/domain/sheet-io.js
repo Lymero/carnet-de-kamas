@@ -53,6 +53,9 @@ const HEADER_PATTERNS = Object.freeze({
 
 const TRUTHY = /^(true|vrai|oui|yes|x|1|✓|✔|☑)$/i;
 
+/** What makes a spreadsheet read a cell as a formula. */
+const FORMULA_START = /^[=+\-@]/;
+
 /** Follows the rate in a "Taxe HDV" cell when the price was updated at the auction house. */
 const REPRICED_SUFFIX = " + prix modifié";
 
@@ -119,7 +122,7 @@ export function parseSheetPaste(text) {
     /** @type {TradeDraft} */
     const row = {
       date: parseLooseDate(cell("date")) ?? "",
-      item: cell("item"),
+      item: cell("item").replace(/^'(?=[=+\-@])/, ""), // see nameCell
       cat: /achat|revente|resale/i.test(cell("cat")) ? CATEGORY.RESALE : CATEGORY.CRAFT,
       cost: parseKamas(cell("cost")),
       expected,
@@ -187,7 +190,7 @@ export function toTsv(trades) {
       const percent = ratioPercent(profit(t), t.cost);
       return [
         t.date,
-        t.item,
+        nameCell(t.item),
         CATEGORY_LABEL[isCraft(t) ? CATEGORY.CRAFT : CATEGORY.RESALE],
         t.cost,
         t.expected,
@@ -209,6 +212,17 @@ export function toTsv(trades) {
  */
 function tsvCell(value) {
   return String(value).replace(/[\t\r\n]+/g, " ");
+}
+
+/**
+ * An item name as a cell. A name that starts like a formula gets an apostrophe, which tells a
+ * spreadsheet it is text: rows from someone else must not run anything once pasted.
+ * @param {string} name
+ * @returns {string}
+ */
+function nameCell(name) {
+  const text = name.trimStart();
+  return FORMULA_START.test(text) ? `'${text}` : name;
 }
 
 /**

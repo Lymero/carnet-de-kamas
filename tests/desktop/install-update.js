@@ -54,6 +54,9 @@ const DATA = JSON.stringify(
 );
 
 const [installerArg, signatureArg] = process.argv.slice(2);
+// Only for listing the releases: taken out of the environment, which the installers and the app inherit.
+const token = process.env.GH_TOKEN;
+delete process.env.GH_TOKEN;
 if (process.platform !== "win32" || !process.env.CI) {
   throw new Error("This replaces the installed app and its data: it only runs on CI's Windows machines.");
 }
@@ -115,7 +118,6 @@ async function checkOpened(backup) {
 
 /** Downloads the setup.exe of the latest published release of another version. */
 async function downloadPrevious(folder) {
-  const token = process.env.GH_TOKEN;
   const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=20`, {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
@@ -133,7 +135,8 @@ async function downloadPrevious(folder) {
 if (signatureArg) {
   const { plugins } = await readJson("../../src-tauri/tauri.conf.json");
   const signature = await readFile(signatureArg, "utf8");
-  assert.ok(isSignedFor(await readFile(installer), signature, plugins.updater.pubkey), "the update's signature");
+  const accepted = isSignedFor(await readFile(installer), signature, plugins.updater.pubkey, version);
+  assert.ok(accepted, "the update's signature");
   console.log("✓ installed apps accept the update's signature");
 }
 

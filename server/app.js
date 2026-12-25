@@ -16,7 +16,8 @@
  * that come from another site (Origin), are refused, so a web page open in the same
  * browser cannot read or change the data (including through DNS rebinding). Writes
  * must be application/json, which browsers never send cross-site without a CORS
- * preflight, and this server answers no preflight.
+ * preflight, and this server answers no preflight. No other site can show the page in a
+ * frame either, where it could trick the user into clicking its buttons.
  */
 
 import { createServer } from "node:http";
@@ -32,6 +33,10 @@ const TYPES = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
+/** The desktop app's policy (src-tauri/tauri.conf.json) without Tauri's own addresses, plus the ban on frames. */
+export const CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; " +
+  "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const BODY_LIMIT = 1024 * 1024;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CLIENT_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -57,6 +62,7 @@ export function createApp({ root, store = null }) {
 
   const server = createServer(async (req, res) => {
     res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       if (store && url.pathname.startsWith("/api/")) await handleApi(req, res, url.pathname);
