@@ -50,10 +50,13 @@ import { isKamas } from "./kamas.js";
  * can put anything in the database), so every field the UI renders is checked
  * for type and shape here, not only escaped at render time.
  * @param {string} id
- * @param {Record<string, unknown>} raw
+ * @param {unknown} data  a trade document; anything else counts as an empty one, so that one
+ *   damaged entry shows as "(sans nom)" instead of hiding all the others
  * @returns {Trade}
  */
-export function normalizeTrade(id, raw = {}) {
+export function normalizeTrade(id, data) {
+  const isDocument = data !== null && typeof data === "object" && !Array.isArray(data);
+  const raw = /** @type {Record<string, unknown>} */ (isDocument ? data : {});
   const num = (v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
   const sold = raw.sold === true;
   /** @type {Trade} */

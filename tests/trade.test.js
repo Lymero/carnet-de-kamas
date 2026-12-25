@@ -43,6 +43,10 @@ test("normalizeTrade fills defaults for old or partial documents", () => {
   assert.equal(t.soldPrice, 20, "sold rows without soldPrice fall back to expected");
   assert.equal(t.soldDate, null);
   assert.equal(normalizeTrade("y", {}).item, "(sans nom)");
+  // An entry that is not a document at all must not hide the others.
+  for (const damaged of [null, undefined, "text", 5, [1]]) {
+    assert.deepEqual(normalizeTrade("y", damaged), normalizeTrade("y", {}));
+  }
 });
 
 test("normalizeTrade treats stored data as untrusted", () => {

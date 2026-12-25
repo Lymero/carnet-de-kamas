@@ -28,10 +28,10 @@ test.describe.configure({ timeout: 90_000 });
 async function paste(page, name) {
   const bytes = readFileSync(shot(name)).toString("base64");
   await page.evaluate(
-    async ({ bytes, name }) => {
-      const blob = await (await fetch(`data:image/png;base64,${bytes}`)).blob();
+    ({ bytes, name }) => {
+      const png = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
       const data = new DataTransfer();
-      data.items.add(new File([blob], name, { type: "image/png" }));
+      data.items.add(new File([png], name, { type: "image/png" }));
       document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
     },
     { bytes, name },
@@ -129,10 +129,10 @@ test("reads a light chat theme as well, picked as a file", async ({ page }) => {
 test("a screenshot dropped on the form is read; other things dropped are left alone", async ({ page }) => {
   await openApp(page, { catalog: false });
   const bytes = readFileSync(shot("chat-cut-right.png")).toString("base64");
-  const data = await page.evaluateHandle(async (bytes) => {
-    const blob = await (await fetch(`data:image/png;base64,${bytes}`)).blob();
+  const data = await page.evaluateHandle((bytes) => {
+    const png = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
     const data = new DataTransfer();
-    data.items.add(new File([blob], "chat.png", { type: "image/png" }));
+    data.items.add(new File([png], "chat.png", { type: "image/png" }));
     return data;
   }, bytes);
   const text = await page.evaluateHandle(() => {
@@ -176,6 +176,35 @@ test("a second screenshot adds to the first, without the lines both show", async
   const value = await price(repeats.first());
   await repeats.first().locator('[data-f="counted"]').check();
   expect(await total(page)).toBe(before + value);
+});
+
+test("a huge screenshot is scaled down before it is read", async ({ page }) => {
+  await openApp(page, { catalog: false });
+  const bytes = readFileSync(shot("chat-cut-right.png")).toString("base64");
+  await page.evaluate(async (bytes) => {
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    window.__pixels = [];
+    CanvasRenderingContext2D.prototype.getImageData = function (x, y, width, height) {
+      window.__pixels.push(width * height);
+      return read.call(this, x, y, width, height);
+    };
+    // The same screenshot, blown up to 36 megapixels.
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))]));
+    const scale = Math.sqrt(36_000_000 / (image.width * image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width * scale;
+    canvas.height = image.height * scale;
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], "huge.png", { type: "image/png" }));
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  }, bytes);
+  await waitForReading(page, 2);
+  expect(await cost(page)).toBe(967 * 2);
+  const pixels = await page.evaluate(() => window.__pixels);
+  expect(pixels.length).toBeGreaterThan(0);
+  expect(Math.max(...pixels)).toBeLessThanOrEqual(16_000_000);
 });
 
 test("refuses files that are not images; adding the trade forgets the screenshots", async ({ page }) => {

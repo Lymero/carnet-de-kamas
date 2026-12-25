@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Updates must carry a signed version number**: the app refuses an older installer presented as a
+  new version, even one signed with the right key.
+- **Copied rows are safe to paste**: _Copier en tableau_ puts an apostrophe before an item name that
+  a spreadsheet would run as a formula (`=…`). _Importer depuis Sheets_ takes it off again.
+- **The browser version refuses to be shown inside another site**, and gets the same content security
+  policy as the desktop app.
+
+### Fixed
+
+- **One damaged entry in the data file no longer hides the others**: it shows as _(sans nom)_, to
+  correct or delete.
+- **Huge screenshots are scaled down before they are read**, instead of filling the memory.
+
 ## 3.7.0 (2026-12-24)
 
 ### Added

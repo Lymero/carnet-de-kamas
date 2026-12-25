@@ -294,22 +294,30 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
 3. Commit, then tag and push: `git tag -a vX.Y.Z -m "Carnet de Kamas X.Y.Z" && git push origin main vX.Y.Z`.
 4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
    and `CHANGELOG.md` agree and runs the checks and browser tests. It then builds the installers
-   on Windows, macOS and Linux into a draft release, checks the Windows one's signature and tries it
-   as an update of the previous release (`test:update`), attaches the update feed (`latest.json`,
-   built by `scripts/updater-manifest.js`), and publishes it once all are uploaded, with that
-   version's CHANGELOG section as notes. Installed apps then offer the update.
+   on Windows, macOS and Linux.
+5. If the `release` environment asks for an approval (see below), the workflow waits there: open the
+   run on GitHub, then _Review deployments_ › _release_ › _Approve and deploy_.
+6. It signs the updates, writes the update feed (`latest.json`, built by
+   `scripts/updater-manifest.js`), checks the Windows installer's signature and tries it as an update
+   of the previous release (`test:update`), and publishes everything with that version's CHANGELOG
+   section as notes. Installed apps then offer the update.
+
+A pull request that changes the release files rehearses all this on the three systems, with a
+throwaway key, and publishes nothing.
 
 **The updater key.** Installed apps only accept updates signed with the key whose public half is
-`plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. The private half is the repository
-secret `TAURI_SIGNING_PRIVATE_KEY` (Settings › Secrets and variables › Actions); it has no
-password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is not needed. The release workflow refuses to
-build without it. Keep a copy of the private key somewhere safe and never commit it: if it is
-lost, a new keypair is needed, and apps installed with the old public key can no longer update
-themselves (they need one manual install). To make a new one: `npx tauri signer generate -w
-~/.tauri/carnet-de-kamas.key`, put the `.pub` file's content in `tauri.conf.json`, and the
-private key's content in the secret. Local builds (`npm run build:desktop`) do not sign and need
-no key: only the release workflow turns on the updater artifacts
-(`src-tauri/tauri.release.conf.json`).
+`plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, and whose signature names the version
+announced (`requireSignedVersion`). The private half is the secret `TAURI_SIGNING_PRIVATE_KEY`; it
+has no password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is not needed. Only the workflow's `sign`
+job reads it, and it runs no code from the app's dependencies except the Tauri CLI. Keep the secret
+in the `release` environment (Settings › Environments), limited to `v*` tags and with yourself as
+required reviewer, rather than in the repository's own secrets, which any workflow can read. The
+workflow refuses to sign without it. Keep a copy of the private key somewhere safe and never commit
+it: if it is lost, a new keypair is needed, and apps installed with the old public key can no longer
+update themselves (they need one manual install). To make a new one: `npx tauri signer generate -w
+~/.tauri/carnet-de-kamas.key`, put the `.pub` file's content in `tauri.conf.json`, and the private
+key's content in the secret. Local builds (`npm run build:desktop`) do not sign and need no key:
+only the release workflow turns on the updater artifacts (`src-tauri/tauri.release.conf.json`).
 
 ## Limits
 

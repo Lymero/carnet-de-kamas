@@ -163,6 +163,32 @@ test("toTsv keeps one row per trade even with tabs or line breaks in a name", ()
   assert.equal(lines[1].split("\t")[6], "100.00");
 });
 
+test("toTsv exports a name that looks like a formula as text, and reads it back", () => {
+  const trade = {
+    date: "2026-08-20",
+    cat: "craft",
+    cost: 1,
+    expected: 2,
+    sold: false,
+    soldPrice: null,
+    soldDate: null,
+  };
+  const names = ['=HYPERLINK("https://evil.example")', "+1", "-1", "@SUM(A1)", "Cape d'Ogivol"];
+  const tsv = toTsv(names.map((item, i) => ({ ...trade, id: `t${i}`, item })));
+  const cells = tsv.split("\n").map((line) => line.split("\t")[1]);
+  assert.deepEqual(cells.slice(1), [
+    '\'=HYPERLINK("https://evil.example")',
+    "'+1",
+    "'-1",
+    "'@SUM(A1)",
+    "Cape d'Ogivol",
+  ]);
+  assert.deepEqual(
+    parseSheetPaste(tsv).rows.map((row) => row.item),
+    names,
+  );
+});
+
 test("toTsv exports the profit after the auction tax, and the tax column re-imports", () => {
   const tsv = toTsv([
     {

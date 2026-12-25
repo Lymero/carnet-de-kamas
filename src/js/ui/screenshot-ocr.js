@@ -18,7 +18,7 @@
 const VENDOR = new URL("../../vendor/tesseract/", import.meta.url);
 /** Screenshots narrower than this are enlarged twice: the chat's small text reads better. */
 const ENLARGE_BELOW = 800;
-/** Largest canvas drawn (pixels), so a huge screenshot cannot exhaust memory. */
+/** Largest picture worked on (pixels): anything bigger is scaled down first, so it cannot exhaust memory. */
 const MAX_PIXELS = 16_000_000;
 /**
  * One reading per entry, run side by side, each by its own engine: how much the greys
@@ -35,7 +35,7 @@ const READINGS = [
  * @typedef {Object} ReadScreenshot
  * @property {import("../domain/purchases.js").OcrLine[][]} readings  for each reading, every line
  *   found, top to bottom, in screenshot pixels
- * @property {ImageBitmap} image  the screenshot, to show each line's picture
+ * @property {ImageBitmap} image  the screenshot, scaled down if huge, to show each line's picture
  */
 
 /**
@@ -66,7 +66,7 @@ export function createScreenshotReader() {
   return {
     async read(file) {
       workers ??= start();
-      const image = await createImageBitmap(file);
+      const image = await openImage(file);
       const engines = await workers;
       const readings = await Promise.all(
         READINGS.map(async ({ darken }, i) => {
@@ -83,6 +83,25 @@ export function createScreenshotReader() {
       if (running) await Promise.all((await running).map((worker) => worker.terminate()));
     },
   };
+}
+
+/**
+ * The screenshot, scaled down to `MAX_PIXELS` when bigger: a file of a few KB can hold a
+ * picture of hundreds of megapixels, and each reading would need its own copy.
+ * @param {Blob} file
+ * @returns {Promise<ImageBitmap>}
+ */
+async function openImage(file) {
+  const image = await createImageBitmap(file);
+  const shrink = Math.sqrt(MAX_PIXELS / (image.width * image.height));
+  if (shrink >= 1) return image;
+  const smaller = await createImageBitmap(image, {
+    resizeWidth: Math.max(1, Math.floor(image.width * shrink)),
+    resizeHeight: Math.max(1, Math.floor(image.height * shrink)),
+    resizeQuality: "high",
+  });
+  image.close();
+  return smaller;
 }
 
 /**
