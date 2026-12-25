@@ -21,6 +21,7 @@ export function normalize(value) {
     .trim();
 }
 
+/** @type {Record<string, string>} */
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /**

@@ -58,6 +58,9 @@ export const LOAD_TIMEOUT_MS = 10_000;
 /** Autocomplete sizing: suggestions shown in total, and how many may come from the user's own history. */
 export const AUTOCOMPLETE = Object.freeze({ LIMIT: 10, OWN_LIMIT: 5, MIN_QUERY: 2 });
 
+/** Rows the Historique shows at first, and adds at each "Afficher la suite". */
+export const HISTORY_PAGE = 100;
+
 /** Number of months shown in the monthly profit chart. */
 export const CHART_MONTHS = 12;
 

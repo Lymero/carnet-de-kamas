@@ -5,7 +5,6 @@
  */
 
 import { CATEGORY, CATEGORY_LABEL } from "../config.js";
-import { ImportError } from "../actions.js";
 import { formatShortDate, todayIso } from "../domain/dates.js";
 import { fmSessions } from "../domain/fm.js";
 import { evaluateKamas, formatCompact, formatKamas } from "../domain/kamas.js";
@@ -13,14 +12,14 @@ import { parseSheetPaste, withoutDuplicates } from "../domain/sheet-io.js";
 import { plural } from "../domain/text.js";
 import { isCraft, lotSize, withTax } from "../domain/trade.js";
 import { closeOnClickOutside } from "./dismiss.js";
-import { $, clearInvalid, esc, runAction, toast, UNDO_MS } from "./dom.js";
+import { $, clearInvalid, esc, need, runAction, toast, UNDO_MS } from "./dom.js";
 import { TAX_HINT, taxFromChoice, taxOptions } from "./hdv-tax.js";
 
 /** @typedef {import("../domain/trade.js").Trade} Trade */
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{state: ReturnType<typeof import("../state.js").createState>, actions: ReturnType<typeof import("../actions.js").createActions>}} ctx
+ * @param {{state: import("../state.js").State, actions: ReturnType<typeof import("../actions.js").createActions>}} ctx
  */
 export function createDialogs(dialog, { state, actions }) {
   const body = /** @type {HTMLFormElement} */ ($(".dlg", dialog));
@@ -98,7 +97,7 @@ export function createDialogs(dialog, { state, actions }) {
       () => save(),
     );
 
-    $("#e-cancel", body).onclick = () => dialog.close();
+    need("#e-cancel", body).onclick = () => dialog.close();
 
     // Ticking "Vendu" fills in the usual answers: the planned price, today. Unticking it empties
     // them, as they would not be saved; ticking it again brings back what was there.
@@ -174,8 +173,9 @@ export function createDialogs(dialog, { state, actions }) {
             soldDate: sold ? input("#e-sd").value || null : null,
             qty,
           };
-          // A lot of one is the default: not stored.
-          if (qty === 1) delete edited.qty;
+          // One is the default, stored only when it corrects a larger lot: "Refaire" would
+          // otherwise count the crafts from the recipe recorded.
+          if (qty === 1 && trade.qty == null) delete edited.qty;
           await actions.updateTrade(edited);
           dialog.close();
         },
@@ -199,8 +199,9 @@ export function createDialogs(dialog, { state, actions }) {
     /** @type {Omit<Trade, "id">[]} */
     let fresh = [];
 
-    /** @type {HTMLTextAreaElement} */ ($("#i-text", body)).oninput = (e) => {
-      const { rows, invalid } = parseSheetPaste(/** @type {HTMLTextAreaElement} */ (e.target).value);
+    const pasted = /** @type {HTMLTextAreaElement} */ ($("#i-text", body));
+    const preview = () => {
+      const { rows, invalid } = parseSheetPaste(pasted.value);
       const result = withoutDuplicates(rows, state.get().trades);
       fresh = result.fresh;
       const soldCount = fresh.filter((r) => r.sold).length;
@@ -214,21 +215,21 @@ export function createDialogs(dialog, { state, actions }) {
         .join(" · ");
       go.disabled = !fresh.length;
     };
-    $("#i-cancel", body).onclick = () => dialog.close();
+    need("#i-cancel", body).onclick = () => dialog.close();
+    pasted.oninput = preview;
     go.onclick = async () => {
+      preview(); // the list may have changed since: a row is never imported twice
+      if (!fresh.length) return;
       go.disabled = true;
+      go.textContent = "Importation…";
       try {
-        const n = await actions.importDrafts(fresh, (done, total) => {
-          go.textContent = `${done} / ${total}…`;
-        });
+        const n = await actions.importDrafts(fresh);
         dialog.close();
         toast(plural(n, "opération importée", "opérations importées"));
       } catch (error) {
-        // Resume after the rows already saved, so a retry never duplicates them.
-        fresh = fresh.slice(error instanceof ImportError ? error.saved : 0);
-        summary.textContent = `${error.message} · ${plural(fresh.length, "ligne restante", "lignes restantes")}`;
+        summary.textContent = /** @type {Error} */ (error).message;
         go.textContent = "Réessayer";
-        go.disabled = !fresh.length;
+        go.disabled = false;
       }
     };
   }
@@ -247,7 +248,7 @@ export function createDialogs(dialog, { state, actions }) {
     const area = /** @type {HTMLTextAreaElement} */ ($("#x-text", body));
     area.value = text;
     area.select();
-    $("#x-close", body).onclick = () => dialog.close();
+    need("#x-close", body).onclick = () => dialog.close();
   }
 
   return { openEditor, openImport, openCopy };

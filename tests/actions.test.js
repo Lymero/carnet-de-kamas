@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ImportError, createActions } from "../src/js/actions.js";
+import { createActions } from "../src/js/actions.js";
 import { createMemoryStore } from "../src/js/data/store.js";
+import { dateOrder } from "../src/js/domain/trade.js";
 import { createState } from "../src/js/state.js";
 
 const draft = {
@@ -76,43 +77,43 @@ test("a failed price save never undoes the trade", async () => {
   assert.match(warning, /Prix non mémorisés/);
 });
 
-test("importDrafts saves in order and reports progress", async () => {
-  const { state, actions } = setup();
-  const seen = [];
-  const n = await actions.importDrafts([draft, { ...draft, cost: 1 }], (done, total) => seen.push(`${done}/${total}`));
-  assert.equal(n, 2);
-  assert.deepEqual(seen, ["1/2", "2/2"]);
-  assert.equal(state.get().trades.length, 2);
+test("importDrafts saves every row in one write, in order", async () => {
+  const store = createMemoryStore();
+  let emitted = 0;
+  store.subscribe(() => (emitted += 1));
+  const { state, actions } = setup({ store });
+  await Promise.resolve(); // the first, empty lists
+  emitted = 0;
+  const drafts = Array.from({ length: 300 }, (_, i) => ({ ...draft, cost: i }));
+  assert.equal(await actions.importDrafts(drafts), 300);
+  assert.equal(emitted, 1, "the list is redrawn once");
+  const { trades } = state.get();
+  assert.equal(new Set(trades.map((t) => t.id)).size, 300, "no id twice, though all are made at once");
+  const byAge = [...trades].sort((a, b) => dateOrder(a).localeCompare(dateOrder(b)));
+  assert.deepEqual(
+    byAge.map((t) => t.cost),
+    drafts.map((d) => d.cost),
+    "rows of the same day keep their order",
+  );
 });
 
-test("importDrafts stops at the first failure and says how many were saved", async () => {
+test("a failed or refused import saves nothing, so it can be tried again", async () => {
   const store = createMemoryStore();
-  let calls = 0;
+  let failures = 1;
   const flaky = {
     ...store,
-    save: async (t) => {
-      calls += 1;
-      if (calls === 2) throw { code: "write_failed", message: "disque plein" };
-      return store.save(t);
+    saveAll: async (trades) => {
+      if (failures-- > 0) throw { code: "write_failed", message: "disque plein" };
+      return store.saveAll(trades);
     },
   };
   const { state, actions } = setup({ store: flaky });
-  const drafts = [draft, { ...draft, cost: 1 }, { ...draft, cost: 2 }];
-  const error = await actions.importDrafts(drafts).catch((e) => e);
-  assert.ok(error instanceof ImportError);
-  assert.equal(error.saved, 1);
-  assert.match(error.message, /^1 importées, puis arrêt : Enregistrement impossible.*disque plein/);
-  assert.equal(state.get().trades.length, 1);
-
-  // Retrying with the remaining drafts completes the import without duplicates.
-  await actions.importDrafts(drafts.slice(error.saved));
-  assert.deepEqual(
-    state
-      .get()
-      .trades.map((t) => t.cost)
-      .sort((a, b) => a - b),
-    [1, 2, 2_000_000],
-  );
+  const drafts = [draft, { ...draft, cost: 1 }];
+  await assert.rejects(actions.importDrafts(drafts), /Enregistrement impossible.*disque plein/);
+  await assert.rejects(actions.importDrafts([draft, { ...draft, cost: -1 }]), { fields: ["cost"] });
+  assert.equal(state.get().trades.length, 0);
+  assert.equal(await actions.importDrafts(drafts), 2);
+  assert.equal(state.get().trades.length, 2);
 });
 
 test("a sale can record another tax, as when the price was updated at the HDV", async () => {

@@ -63,3 +63,27 @@ test("a hand-typed investment is kept as typed", async ({ page }) => {
   await expect(page.locator("#f-cost")).toHaveValue(/^4\s000\s000$/);
   await expect(page.locator("#r-use")).toBeVisible();
 });
+
+for (const qty of ["5", "1"]) {
+  test(`Refaire uses a quantity corrected from 10 to ${qty}, like picking the item`, async ({ page }) => {
+    await openApp(page);
+    await page.selectOption("#f-tax", "0");
+    await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+    await page.locator("#f-qty").fill("10");
+    await page.fill("#f-cost", "10m");
+    await page.fill("#f-exp", "20m");
+    await page.click("#f-submit");
+    await page.locator(".open-row .it").click();
+    await page.fill("#e-qty", qty);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.locator(".open-row").getByRole("button", { name: "Refaire" }).click();
+    await expect(page.locator("#f-qty")).toHaveValue(qty);
+    await expect(page.locator("#f-cost")).toHaveValue(/^10\s000\s000$/);
+    await page.click("#f-reset");
+    await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
+    await expect(page.locator("#f-qty")).toHaveValue(qty);
+    await expect(page.locator("#f-cost")).toHaveValue(/^10\s000\s000$/);
+  });
+}

@@ -8,10 +8,10 @@
  */
 
 import { formatShortDate, todayIso } from "../domain/dates.js";
-import { balanceSpent, fmSessions, withFmSessions } from "../domain/fm.js";
+import { balanceCost, balanceSpent, fmSessions, withFmSessions } from "../domain/fm.js";
 import { evaluateKamas, formatKamas, formatPercent, isKamas, ratioPercent, signClass } from "../domain/kamas.js";
 import { profit } from "../domain/trade.js";
-import { $, clearInvalid, esc } from "./dom.js";
+import { $, clearInvalid, esc, need } from "./dom.js";
 
 /** @typedef {import("../domain/trade.js").Trade} Trade */
 /** @typedef {"kb"|"rb"|"ka"|"ra"} BalanceKey */
@@ -29,34 +29,31 @@ import { $, clearInvalid, esc } from "./dom.js";
 /** @param {Trade} trade @returns {FmDraft} */
 export const newFmDraft = (trade) => ({ id: trade.id, date: todayIso(), cost: "", balance: {}, calcOpen: true });
 
-/** What the balance gives; unreadable amounts count as not typed yet. @param {FmDraft} draft */
-function spent(draft) {
+/** The balance typed; unreadable amounts count as not typed yet. @param {FmDraft} draft */
+function balanceOf(draft) {
   /** @type {import("../domain/fm.js").FmBalance} */
   const balance = {};
   for (const [key, text] of Object.entries(draft.balance)) {
     const value = evaluateKamas(text);
     if (isKamas(value)) balance[/** @type {BalanceKey} */ (key)] = value;
   }
-  return balanceSpent(balance);
+  return balance;
 }
 
-/** The cost worked out from the balance; null while it gives none, or "after" is higher. @param {FmDraft} draft */
-function balanceCost(draft) {
-  const used = spent(draft);
-  return used != null && used >= 0 ? used : null;
-}
+/** The cost worked out from the balance; null while it gives none. @param {FmDraft} draft */
+const workedOut = (draft) => balanceCost(balanceOf(draft));
 
 /** The cost of the session; NaN while there is none. @param {FmDraft} draft @returns {number} */
-export const sessionCost = (draft) => balanceCost(draft) ?? evaluateKamas(draft.cost);
+export const sessionCost = (draft) => workedOut(draft) ?? evaluateKamas(draft.cost);
 
 /** What the cost field shows. @param {FmDraft} draft */
 function costShown(draft) {
-  const cost = balanceCost(draft);
+  const cost = workedOut(draft);
   return cost != null ? formatKamas(cost) : draft.cost;
 }
 
 /** Whether the "after is higher" warning shows. @param {FmDraft} draft */
-const afterIsHigher = (draft) => (spent(draft) ?? 0) < 0;
+const afterIsHigher = (draft) => (balanceSpent(balanceOf(draft)) ?? 0) < 0;
 
 /**
  * The item's FM and planned profit with the session typed, or as they are before one is.
@@ -98,7 +95,7 @@ export function fmPanel(trade, draft) {
       <h3>Nouvelle session <small class="neg" id="m-warn"${afterIsHigher(draft) ? "" : " hidden"}>Après &gt; Avant</small></h3>
       <div class="sum-line">
         <div class="day"><input type="date" id="m-date" value="${esc(draft.date)}" aria-label="Date de la session"></div>
-        <input type="text" id="m-cost" class="kamas" value="${esc(costShown(draft))}" placeholder="350k" aria-label="Coût de la session"${balanceCost(draft) != null ? " readonly" : ""}>
+        <input type="text" id="m-cost" class="kamas" value="${esc(costShown(draft))}" placeholder="350k" aria-label="Coût de la session"${workedOut(draft) != null ? " readonly" : ""}>
         <details class="fold"${draft.calcOpen ? " open" : ""}>
           <summary title="Calcul avant / après" aria-label="Calcul avant / après">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>
@@ -141,11 +138,11 @@ export function readFmField(draft, field) {
 export function refreshFmPanel(root, trade, draft) {
   const cost = /** @type {HTMLInputElement|null} */ ($("#m-cost", root));
   if (!cost) return;
-  const computed = balanceCost(draft) != null;
+  const computed = workedOut(draft) != null;
   // The cost typed comes back once the balance no longer gives one.
   if (computed || cost.readOnly) cost.value = costShown(draft);
   cost.readOnly = computed;
   if (computed) clearInvalid(cost); // the balance can make a refused cost right
-  $("#m-warn", root).hidden = !afterIsHigher(draft);
-  $("#m-totals", root).innerHTML = totals(trade, draft);
+  need("#m-warn", root).hidden = !afterIsHigher(draft);
+  need("#m-totals", root).innerHTML = totals(trade, draft);
 }

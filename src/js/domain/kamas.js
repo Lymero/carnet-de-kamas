@@ -33,6 +33,7 @@ export function parseKamas(raw) {
 }
 
 /** Operators accepted in calculations, with the symbols players may type for them. */
+/** @type {Readonly<Record<string, string>>} */
 const OPERATORS = Object.freeze({ "+": "+", "-": "-", "−": "-", "*": "*", "×": "*", x: "*", "/": "/", "÷": "/" });
 const MAX_EXPRESSION_LENGTH = 200;
 
@@ -52,6 +53,7 @@ export function evaluateKamas(raw) {
 
   // Recursive descent: expression := term (± term)*, term := factor (×÷ factor)*,
   // factor := ± factor | ( expression ) | amount.
+  /** @returns {number} */
   const expression = () => {
     let value = term();
     while (tokens[index]?.op === "+" || tokens[index]?.op === "-") {
@@ -59,6 +61,7 @@ export function evaluateKamas(raw) {
     }
     return value;
   };
+  /** @returns {number} */
   const term = () => {
     let value = factor();
     while (tokens[index]?.op === "*" || tokens[index]?.op === "/") {
@@ -66,6 +69,7 @@ export function evaluateKamas(raw) {
     }
     return value;
   };
+  /** @returns {number} */
   const factor = () => {
     const token = tokens[index++];
     if (token?.op === "-") return -factor();

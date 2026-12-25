@@ -196,7 +196,7 @@ test("lot sizes are checked on write and on read", () => {
     assert.match(validateTrade({ ...base, qty: /** @type {any} */ (qty) }).join(), /Quantité invalide/);
   }
   assert.equal(normalizeTrade("x", { ...base, qty: 5 }).qty, 5);
-  assert.equal("qty" in normalizeTrade("x", { ...base, qty: 1 }), false);
+  assert.equal(normalizeTrade("x", { ...base, qty: 1 }).qty, 1, "a lot corrected to one item");
   assert.equal("qty" in normalizeTrade("x", { ...base, qty: "5" }), false);
 });
 

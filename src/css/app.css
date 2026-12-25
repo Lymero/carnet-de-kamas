@@ -907,6 +907,15 @@ table.grid tfoot tr.planned td {
     scroll-margin: 40px 0 84px;
   }
 }
+/* Under the Historique: how many rows are shown, and the button that shows more. */
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 12px;
+}
 .pill {
   display: inline-block;
   font-size: 12px;

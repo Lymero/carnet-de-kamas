@@ -34,6 +34,7 @@ const FILE_VERSION = 1;
  * @property {() => Record<string, object>} trades   current trade documents by id (read-only)
  * @property {() => Record<string, number>} prices   current remembered prices (read-only)
  * @property {(id: string, doc: object) => Promise<void>} putTrade
+ * @property {(docs: Record<string, object>) => Promise<void>} putTrades  several at once, in one write
  * @property {(id: string) => Promise<void>} deleteTrade
  * @property {(changes: Record<string, number>) => Promise<void>} mergePrices
  * @property {() => Promise<void>} flush             resolves once queued writes are done
@@ -67,15 +68,19 @@ export async function openDataFile(file, { backup = true } = {}) {
     return task;
   }
 
+  /** @param {Record<string, object>} docs */
+  const putTrades = (docs) =>
+    mutate((draft) => {
+      Object.assign(draft.trades, docs);
+      return true;
+    });
+
   return {
     path: file.path,
     trades: () => state.trades,
     prices: () => state.prices,
-    putTrade: (id, doc) =>
-      mutate((draft) => {
-        draft.trades[id] = doc;
-        return true;
-      }),
+    putTrade: (id, doc) => putTrades({ [id]: doc }),
+    putTrades,
     deleteTrade: (id) =>
       mutate((draft) => {
         if (!(id in draft.trades)) return false;
@@ -113,11 +118,11 @@ function parse(text, path) {
     data = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `${path} n'est pas un JSON valide (${error.message}). Il n'a pas été modifié : corrige-le, ou remets la sauvegarde ${backupPath(path)}.`,
+      `${path} n'est pas un JSON valide (${/** @type {Error} */ (error).message}). Il n'a pas été modifié : corrige-le, ou remets la sauvegarde ${backupPath(path)}.`,
       { cause: error },
     );
   }
-  const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const isRecord = (/** @type {unknown} */ v) => v !== null && typeof v === "object" && !Array.isArray(v);
   if (!isRecord(data) || !isRecord(data.trades ?? {}) || !isRecord(data.prices ?? {})) {
     throw new Error(`${path} ne ressemble pas à un fichier de Carnet de Kamas. Il n'a pas été modifié.`);
   }

@@ -95,6 +95,22 @@ test("API: trades can be created, read and deleted", async (t) => {
   assert.deepEqual(await (await fetch(`${base}/api/trades`)).json(), { trades: {} });
 });
 
+test("API: several trades are merged in one request, all or none", async (t) => {
+  const base = await startApp(t, await openOnDisk(await tempFile(t)));
+  const patch = (trades) => fetch(`${base}/api/trades`, { ...json({ trades }), method: "PATCH" });
+  const ids = async () => Object.keys((await (await fetch(`${base}/api/trades`)).json()).trades);
+  assert.equal((await patch({ t1: doc })).status, 204);
+  // Larger than a single trade may be: an import of thousands of rows.
+  const many = Object.fromEntries(Array.from({ length: 12_000 }, (_, i) => [`m${i}`, doc]));
+  assert.ok(JSON.stringify(many).length > 1024 * 1024);
+  assert.equal((await patch(many)).status, 204);
+  assert.equal((await ids()).length, 12_001);
+  for (const bad of [{ t2: doc, "bad id": doc }, { t2: doc, t3: [doc] }, [doc], null]) {
+    assert.equal((await patch(bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await ids()).includes("t2"), false, "a refused request saves nothing");
+});
+
 test("API: remembered prices are merged and validated", async (t) => {
   const base = await startApp(t, await openOnDisk(await tempFile(t)));
   const patch = (p) => fetch(`${base}/api/prices`, { ...json({ p }), method: "PATCH" });

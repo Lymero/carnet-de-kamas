@@ -43,6 +43,18 @@ test("changes are written one at a time, none lost; no-ops write nothing", async
   assert.deepEqual(saved.prices, { 10: 100, 20: 200 });
 });
 
+test("several trades are put in one write, or none at all", async () => {
+  const disk = memoryFile();
+  const data = await openDataFile(disk.file);
+  await data.putTrade("t0", doc);
+  await data.putTrades({ t1: doc, t2: doc });
+  assert.equal(disk.writes.length, 2);
+  assert.deepEqual(Object.keys(JSON.parse(disk.text()).trades), ["t0", "t1", "t2"]);
+  disk.failNextWrite();
+  await assert.rejects(data.putTrades({ t3: doc, t4: doc }), /disque plein/);
+  assert.deepEqual(Object.keys(data.trades()), ["t0", "t1", "t2"]);
+});
+
 test("a failed write changes nothing in memory, and later writes still work", async () => {
   const disk = memoryFile();
   const data = await openDataFile(disk.file);

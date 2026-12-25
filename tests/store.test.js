@@ -63,6 +63,14 @@ test("desktop store loads the data file and writes every change to it", async ()
 
   await store.remove("old");
   assert.deepEqual(seen.at(-1), [["t1"], true]);
+
+  const [writes, updates] = [disk.writes.length, seen.length];
+  await store.saveAll([
+    { ...trade, id: "t2" },
+    { ...trade, id: "t3" },
+  ]);
+  assert.deepEqual(seen.at(-1), [["t1", "t2", "t3"], true]);
+  assert.deepEqual([disk.writes.length, seen.length], [writes + 1, updates + 1], "one write, one update");
 });
 
 test("desktop store reports an unreadable file and never overwrites it", async () => {

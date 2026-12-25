@@ -17,6 +17,8 @@
  * @property {{text: string, warn: boolean}} status
  */
 
+/** @typedef {ReturnType<typeof createState<AppState>>} State */
+
 /**
  * Creates a tiny observable store.
  * @template {object} S
@@ -29,7 +31,8 @@ export function createState(initial) {
   return {
     get: () => state,
     set(patch) {
-      const changed = new Set(Object.keys(patch).filter((k) => state[k] !== patch[k]));
+      const keys = /** @type {(keyof S)[]} */ (Object.keys(patch));
+      const changed = new Set(keys.filter((k) => state[k] !== patch[k]));
       if (!changed.size) return;
       state = Object.assign({}, state, patch);
       listeners.forEach((fn) => fn(state, changed));

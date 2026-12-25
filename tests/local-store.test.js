@@ -97,8 +97,15 @@ test("local store: loads on connection, saves to the file, and shows its own wri
   assert.equal(body.id, undefined, "the id is the key, not a field");
   assert.equal(body.schemaVersion, 1);
 
+  await store.saveAll([
+    { ...trade, id: "t2" },
+    { ...trade, id: "t3" },
+  ]);
+  assert.deepEqual(seen.at(-1), [["t1", "t2", "t3"], true]);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).trades.t3.id, undefined);
+
   await store.remove("t1");
-  assert.deepEqual(seen.at(-1), [[], true]);
+  assert.deepEqual(seen.at(-1), [["t2", "t3"], true]);
   stop();
   assert.equal(events.closed, true);
 });

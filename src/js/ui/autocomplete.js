@@ -46,6 +46,7 @@ export function attachAutocomplete({ input, list, getSuggestions, onPick, onInpu
     else input.removeAttribute("aria-activedescendant");
   }
 
+  /** @param {number} i */
   function pick(i) {
     const s = items[i];
     if (!s) return;

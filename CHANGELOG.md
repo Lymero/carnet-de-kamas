@@ -10,12 +10,17 @@
   a spreadsheet would run as a formula (`=…`). _Importer depuis Sheets_ takes it off again.
 - **The browser version refuses to be shown inside another site**, and gets the same content security
   policy as the desktop app.
+- **Imports are saved in one go**: hundreds of rows take a moment instead of many seconds, and an import
+  that fails saves nothing, so it can simply be tried again.
+- **Historique shows 100 rows at a time**, with _Afficher la suite_ for more, so searching a long history
+  stays quick. The totals, the search and _Copier en tableau_ still cover every row.
 
 ### Fixed
 
 - **One damaged entry in the data file no longer hides the others**: it shows as _(sans nom)_, to
   correct or delete.
 - **Huge screenshots are scaled down before they are read**, instead of filling the memory.
+- **_Refaire_ uses a quantity corrected since**: after changing a ×10 craft to 5, it still filled in 10.
 
 ## 3.7.0 (2026-12-24)
 

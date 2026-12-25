@@ -52,7 +52,7 @@ flowchart TD
   store --> domain
   store --> datafile[data/data-file.js<br/>the data file's rules]
   catalog[data/catalog.js<br/>items · recipes · search] --> state
-  domain[domain/<br/>trade · fm · kamas · dates · stats · sheet-io · text<br/><i>pure</i>]
+  domain[domain/<br/>trade · entry-draft · fm · kamas · dates · stats · sheet-io · text<br/><i>pure</i>]
 ```
 
 | Layer                    | Depends on                          | Must not                          |
@@ -96,6 +96,9 @@ history toolbar is not rebuilt while one of its controls has focus.
   auction tax is applied in one place. `normalizeTrade` tolerates old documents and treats
   stored data as untrusted: every field the UI renders is type- and shape-checked (malformed
   recipe lines are dropped), on top of escaping at render time.
+- `entry-draft.js`: `EntryDraft`, the rules of the _Nouvelle opération_ form: the cost that follows the
+  recipe until it is typed by hand, the FM cost, what a change of item, type or quantity does to the
+  amounts, and how a past trade fills them (picking an item, _Refaire_). Also `recipeCost`.
 - `fm.js`: what forging cost, from the kamas and runes held before and after (`balanceSpent`), and the
   FM sessions of a trade (`fmSessions`, `withFmSessions`), whose sum is its `runes`.
 - `kamas.js`: forgiving amount parser and formatters (`1.8m`, `1,850,000.00`, `1 850 000`), and
@@ -119,8 +122,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 
 ### `data/`
 
-- `catalog.js`: `ItemCatalog` built from `dofus-data.json`; name lookup, ranked suggestions,
-  `recipeCost`. Ranking lives here, not in the UI, so it is unit tested.
+- `catalog.js`: `ItemCatalog` built from `dofus-data.json`; name lookup, ranked suggestions. Ranking lives here, not in the UI, so it is unit tested.
 - `data-file.js`: the data file's rules, whatever the host: parse and validate it (an
   unreadable file is an error, never overwritten), back it up on opening, apply each change to
   a copy and write the whole file, one write at a time, keeping the change in memory only once
@@ -140,8 +142,8 @@ history toolbar is not rebuilt while one of its controls has focus.
 - `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `addFmSession`, `removeFmSession`, `removeTrade`, `importDrafts`,
   `rememberPrices`. Failures throw `ActionError` whose message is ready to show, with the trade
   fields refused (`fields`, from `tradeProblems`) so the UI can point at them. `undoSale` refuses when
-  the trade was changed since the sale; an import that stops part-way
-  throws `ImportError` with the number of rows saved, so a retry resumes exactly there.
+  the trade was changed since the sale; an import is a single write (`TradeStore.saveAll`), so a failed
+  one saves nothing and can simply be tried again.
 - `router.js`: maps `#en-cours`, `#historique`, `#analyse` to views; a default when no hash.
 
 ### `ui/`
@@ -149,9 +151,10 @@ history toolbar is not rebuilt while one of its controls has focus.
 - **View contract** (`views/view.js`): `mount(el)` binds delegated events once, `update(state)`
   re-renders, `unmount()` removes listeners. The router mounts one view at a time.
 - `history.js` renders its toolbar once per mount and only re-renders the results, so the search
-  box keeps focus while typing; the month list is refreshed when no toolbar control has focus.
-- `entry-form.js` keeps the in-progress draft (category, purchase price, recipe unit prices, whether the cost
-  follows the recipe) locally; it is not app state because nothing else needs it.
+  box keeps focus while typing. It shows `HISTORY_PAGE` rows at a time (_Afficher la suite_ adds as many), so
+  that a long history stays quick to search; the totals count every row. The month list is refreshed when no toolbar control has focus.
+- `entry-form.js` shows an `EntryDraft` (`domain/entry-draft.js`) and passes on what is typed; it holds no
+  pricing rule. The draft is local: it is not app state because nothing else needs it.
 - `fm-panel.js`: the FM sessions opened under an _En cours_ row, and the form for a new one. The view
   (`open.js`) owns the draft and calls the actions.
 - `dialogs.js` uses the native `<dialog>` (content is a `<form>`, so Enter saves; titled by
@@ -169,7 +172,7 @@ history toolbar is not rebuilt while one of its controls has focus.
   that opens should use it rather than its own listeners.
 - `hdv-tax.js`: the tax `<select>` options (form, sale form, edit dialog) and the rate the
   form remembers in `localStorage` (a per-device convenience; trades store their own rate).
-- `dom.js`: `$`, `$$`, `closest` for delegated events, `toast`, `runAction`, `renderKeepingFocus`.
+- `dom.js`: `$`, `need` (an element that must be there), `$$`, `closest` for delegated events, `toast`, `runAction`, `renderKeepingFocus`.
   The toast is a permanent live region; it moves into an open modal dialog, because the dialog's
   top layer would otherwise cover it. `runAction` shows `ActionError` messages as they are and
   logs anything else as a bug. Given the form's inputs by trade field, it also marks the ones
@@ -254,7 +257,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 
 1. Prettier in check mode (formatting).
 2. ESLint: undefined names and unused code in every module, the UI included.
-3. `tsc` over `src/js` with the JSDoc types. It also proves every import resolves to a real export.
+3. `tsc`, in strict mode, over `src/js` with the JSDoc types. It also proves every import resolves to a real export.
 4. `node:test` suites: the pure modules, the catalog, state, router and chart, the data file
    (`data-file.test.js`, on an in-memory disk), the stores, the actions, and the server: its
    disk access, API, security checks and command line (`server.test.js`, `main.test.js`), plus

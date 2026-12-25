@@ -21,7 +21,7 @@ import { isOpen } from "./domain/trade.js";
 import { go, resolveView } from "./router.js";
 import { createState } from "./state.js";
 import { createDialogs } from "./ui/dialogs.js";
-import { $, $$ } from "./ui/dom.js";
+import { $, $$, need } from "./ui/dom.js";
 import { mountEntryForm } from "./ui/entry-form.js";
 import { mountPurchaseImport } from "./ui/purchase-import.js";
 import { enableKamasFields } from "./ui/kamas-field.js";
@@ -32,8 +32,8 @@ import { createAnalysisView } from "./ui/views/analysis.js";
 import { createHistoryView } from "./ui/views/history.js";
 import { createOpenView } from "./ui/views/open.js";
 
-/** @type {ReturnType<typeof createState>} */
-const state = createState({
+/** @type {import("./state.js").AppState} */
+const initial = {
   trades: [],
   loaded: false,
   storage: null,
@@ -41,7 +41,8 @@ const state = createState({
   catalog: ItemCatalog.empty(),
   view: "en-cours",
   status: { text: "Chargement…", warn: false },
-});
+};
+const state = createState(initial);
 
 /**
  * Picks the storage: inside the desktop app, the data file through its shell; in a
@@ -69,13 +70,13 @@ async function hasLocalServer() {
 }
 
 async function start() {
-  mountThemeButton($("#theme"));
+  mountThemeButton(need("#theme"));
   const els = {
-    status: $("#status"),
-    summary: $("#kpis"),
-    view: $("#view"),
-    countOpen: $("#c-open"),
-    countAll: $("#c-all"),
+    status: need("#status"),
+    summary: need("#kpis"),
+    view: need("#view"),
+    countOpen: need("#c-open"),
+    countAll: need("#c-all"),
   };
 
   const { store, dataPath } = await connectStorage();
@@ -222,7 +223,7 @@ async function start() {
     .catch((e) => console.warn("Item catalog unavailable; autocomplete limited to own history.", e));
 
   const tauri = /** @type {any} */ (window).__TAURI__;
-  if (tauri) offerUpdate(tauri.core, $("#update"));
+  if (tauri) offerUpdate(tauri.core, need("#update"));
 }
 
 start().catch((error) => {

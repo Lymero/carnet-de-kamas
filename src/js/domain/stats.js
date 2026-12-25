@@ -14,6 +14,7 @@ import { isCraft, lotSize, profit, salePrice } from "./trade.js";
 
 /** @typedef {import("./trade.js").Trade} Trade */
 
+/** @param {Trade[]} list @param {(t: Trade) => number} fn */
 const sum = (list, fn) => list.reduce((acc, x) => acc + fn(x), 0);
 
 /**

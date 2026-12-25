@@ -132,29 +132,12 @@ export class ItemCatalog {
         if (at === 0) starts.push(item);
         else if (at > 0) contains.push(item);
       }
-      const rank = (a, b) => Number(!!b.recipe) - Number(!!a.recipe) || b.level - a.level;
+      const rank = (/** @type {CatalogItem} */ a, /** @type {CatalogItem} */ b) =>
+        Number(!!b.recipe) - Number(!!a.recipe) || b.level - a.level;
       for (const item of [...starts.sort(rank), ...contains.sort(rank)].slice(0, Math.max(0, limit - out.length))) {
         out.push({ name: item.name, detail: `${item.type} · niv. ${item.level}`, own: false, item });
       }
     }
     return out;
   }
-}
-
-/**
- * Cost of a craft from unit prices.
- * @param {Array<[number, number]>} recipe   [ingredientId, quantity] pairs
- * @param {(id: number) => number|undefined} priceOf  unit price lookup; missing prices count as 0
- * @param {number} [extra]   runes / forgemagie spend
- * @returns {{total: number, missing: number}} `missing` = ingredients without a price
- */
-export function recipeCost(recipe, priceOf, extra = 0) {
-  let total = 0;
-  let missing = 0;
-  for (const [id, quantity] of recipe) {
-    const price = priceOf(id);
-    if (price == null) missing += 1;
-    else total += price * quantity;
-  }
-  return { total: total + (extra || 0), missing };
 }
