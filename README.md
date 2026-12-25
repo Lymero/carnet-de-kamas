@@ -292,6 +292,9 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
    the same `version` in `package.json` (the desktop app takes its version from it).
 2. On Windows, check the real app: `npm run build:desktop && npm run test:desktop`.
 3. Commit, then tag and push: `git tag -a vX.Y.Z -m "Carnet de Kamas X.Y.Z" && git push origin main vX.Y.Z`.
+   Without a computer at hand, once the version is on `main` and its CI has passed: on GitHub, _Actions_ ›
+   _Start a release_ › _Run workflow_ (`.github/workflows/start-release.yml`) creates the tag and starts
+   the next step. A published release and its tag are locked, so never create the tag with a temporary release.
 4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
    and `CHANGELOG.md` agree and runs the checks and browser tests. It then builds the installers
    on Windows, macOS and Linux.
