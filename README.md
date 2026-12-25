@@ -193,11 +193,12 @@ carnet-de-kamas/
 ├── scripts/
 │   ├── build_catalog.py    regenerates src/data/dofus-data.json from game data
 │   ├── render-icon.js      regenerates the app icons from src-tauri/icons/app-icon.svg
-│   └── updater-manifest.js writes a release's update feed (latest.json)
+│   ├── updater-manifest.js writes a release's update feed (latest.json)
+│   └── updater-signature.js checks an installer's update signature
 ├── data/                   portable-mode data file (git-ignored)
 └── tests/                  node:test suites (*.test.js), the catalog script test (test_*.py)
     ├── e2e/                Playwright tests of the page (*.spec.js) and their fixtures
-    └── desktop/            Playwright tests of the built desktop app (Windows)
+    └── desktop/            tests of the built desktop app and of its installer (Windows)
 ```
 
 ## Development
@@ -232,14 +233,17 @@ npm run check:all        # everything, including Rust and the browser tests
 | `npm run test:e2e`      | Playwright tests in `tests/e2e/` against the served page.           |
 | `npm run build:desktop` | `tauri build`: the app and its installers, in `src-tauri/target/`.  |
 | `npm run test:desktop`  | The built app driven through WebView2 (Windows; build it first).    |
+| `npm run test:update`   | Installs the previous release and updates it (Windows, CI only).    |
 | `npm run check:all`     | `check`, `check:rust`, `test:coverage` and `test:e2e`.              |
 | `npm run icons`         | Regenerates the icons from `src-tauri/icons/app-icon.svg`.          |
 | `npm run build:catalog` | Regenerates the item catalog (see below).                           |
 
-CI runs `check` and `test:coverage` on Node 22 and 24, `test:e2e`, and on Windows `check:rust`
-and a build of the app, for every push to `main` and every pull request. Failed browser runs
-upload the Playwright report and traces. `test:desktop` runs locally only (see Making a release):
-WebView2 on GitHub's runners ignores the DevTools arguments it needs.
+CI runs `check` and `test:coverage` on Node 22 and 24, `test:e2e`, and on Windows `check:rust`, a
+build of the installer and `test:update`, for every push to `main` and every pull request. Failed
+browser runs upload the Playwright report and traces. `test:desktop` runs locally only (see Making a
+release): WebView2 on GitHub's runners ignores the DevTools arguments it needs. `test:update` runs
+in CI only, because it replaces the installed app and its data: it installs the previous release,
+updates it with the new installer and checks that the app opens with its data intact.
 
 `npm run desktop` and the built app use the data file in your user folder. To try something on
 a copy, set `CARNET_DATA` to another file first.
@@ -290,7 +294,8 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
 3. Commit, then tag and push: `git tag -a vX.Y.Z -m "Carnet de Kamas X.Y.Z" && git push origin main vX.Y.Z`.
 4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
    and `CHANGELOG.md` agree and runs the checks and browser tests. It then builds the installers
-   on Windows, macOS and Linux into a draft release, attaches the update feed (`latest.json`,
+   on Windows, macOS and Linux into a draft release, checks the Windows one's signature and tries it
+   as an update of the previous release (`test:update`), attaches the update feed (`latest.json`,
    built by `scripts/updater-manifest.js`), and publishes it once all are uploaded, with that
    version's CHANGELOG section as notes. Installed apps then offer the update.
 

@@ -61,6 +61,34 @@ test("an unreadable data file is reported and never written over", async ({ page
   expect(await callsOf(page)).not.toContain("write_data");
 });
 
+test("an import stopped by a failed write resumes with the rows left, none twice", async ({ page }) => {
+  await installFakeDesktop(page, { text: null });
+  await openApp(page, { catalog: false });
+  // The disk fills up after the first row.
+  await page.evaluate(() => {
+    const { core } = window.__TAURI__;
+    const invoke = core.invoke;
+    let writes = 0;
+    core.invoke = async (command, args) => {
+      if (command === "write_data" && (writes += 1) === 2) throw new Error("disk full");
+      return invoke(command, args);
+    };
+  });
+  await page.click('#tabs a[data-v="historique"]');
+  await page.getByRole("button", { name: "Importer depuis Sheets" }).click();
+  // Two identical rows: a retry from the start would add the first one again.
+  const lines = ["Cape", "Cape", "Gelano"].map((item) => `2026-03-01;${item};1000;2000`);
+  await page.fill("#i-text", ["Date;Item;Investissement;Vente", ...lines].join("\n"));
+  await page.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(page.locator("#i-sum")).toHaveText(/arrêt : .*disk full.* · 2 lignes restantes$/);
+
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator(".toast")).toContainText("2 opérations importées");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const items = Object.values((await fileOf(page)).trades).map((trade) => trade.item);
+  expect(items.sort()).toEqual(["Cape", "Cape", "Gelano"]);
+});
+
 test("stored data is shown as text and malformed parts are dropped", async ({ page }) => {
   await installFakeDesktop(page, {
     text: JSON.stringify({

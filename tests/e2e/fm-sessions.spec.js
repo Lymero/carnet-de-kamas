@@ -56,6 +56,19 @@ test("a session is removed in one click, and put back from the message", async (
   await expect(rowOf(page).locator(".fm")).toHaveText(/350\sk/);
 });
 
+test("of two sessions on one date, the one clicked is removed", async ({ page }) => {
+  await fmButton(page).click();
+  await page.fill("#m-date", "2026-01-10");
+  await page.fill("#m-cost", "480k");
+  await page.press("#m-cost", "Enter");
+  await fmButton(page).click();
+  const sessions = page.locator(".forge li");
+  await expect(sessions).toHaveText([/350\s000/, /480\s000/]);
+  await sessions.nth(1).getByRole("button").click();
+  await expect(sessions).toHaveText([/350\s000/]);
+  await expect(rowOf(page).locator(".fm")).toHaveText(/350\sk/);
+});
+
 test("a session with no cost, or more after than before, is refused", async ({ page }) => {
   await fmButton(page).click();
   await page.getByRole("button", { name: "Ajouter la session" }).click();

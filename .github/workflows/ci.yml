@@ -48,8 +48,9 @@ jobs:
           retention-days: 14
 
   desktop:
-    # The Tauri app: Rust format, lint and tests, then a build of the app. The tests of the
-    # real app (npm run test:desktop) run locally before each release: on GitHub's runners,
+    # The Tauri app: Rust format, lint and tests, then a build of the installer, which is
+    # tried on this machine as an update of the previous release. The tests that use the app's
+    # window (npm run test:desktop) run locally before each release: on GitHub's runners,
     # WebView2 ignores the DevTools arguments they rely on (the runner's WebView2 starts with
     # Tauri's default arguments only, whether they come from the environment or the registry).
     runs-on: windows-latest
@@ -66,4 +67,9 @@ jobs:
           cache-on-failure: true
       - run: npm ci
       - run: npm run check:rust
-      - run: npx tauri build --no-bundle
+      - run: npx tauri build --bundles nsis
+      - name: Install the previous release, update it, and check the app opens with its data
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npm run test:update -- src-tauri/target/release/bundle/nsis/*-setup.exe
