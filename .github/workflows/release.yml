@@ -2,7 +2,8 @@ name: Release
 
 # Pushing a version tag (v3.0.0) builds the desktop installers for Windows, macOS and
 # Linux and publishes them as a GitHub release. The tag must match package.json's
-# version, and CHANGELOG.md must have a section for it.
+# version, and CHANGELOG.md must have a section for it. "Start a release"
+# (start-release.yml) creates the tag from GitHub's web page and starts this workflow on it.
 #
 # The release also carries the update feed, latest.json, which installed apps read to
 # update themselves (plugins.updater in src-tauri/tauri.conf.json).
@@ -19,8 +20,9 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch: # on a version tag only: the verify job refuses anything else
   pull_request:
-    paths: [".github/workflows/release.yml", "src-tauri/tauri.release.conf.json", "scripts/updater-*.js"]
+    paths: [".github/workflows/*release.yml", "src-tauri/tauri.release.conf.json", "scripts/updater-*.js"]
 
 permissions:
   contents: read
@@ -39,8 +41,9 @@ jobs:
       - run: npm ci
 
       - name: Check the tag matches package.json and CHANGELOG.md
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         run: |
+          test "$GITHUB_REF_TYPE" = tag || { echo "::error::run this on a version tag, or use Start a release"; exit 1; }
           VERSION="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./package.json').version")" = "$VERSION"
           grep -q "^## $VERSION " CHANGELOG.md
@@ -122,7 +125,7 @@ jobs:
     # The only job that sees the updater key.
     needs: build
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -145,8 +148,8 @@ jobs:
 
       - name: Sign the updates
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             npx tauri signer generate --ci --write-keys "$RUNNER_TEMP/rehearsal.key" > /dev/null
@@ -204,7 +207,7 @@ jobs:
         run: |
           SETUP=$(echo release/assets/*-setup.exe)
           # A rehearsal's signature is made with a throwaway key: only a release's can be checked.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             npm run test:update -- "$SETUP" "$SETUP.sig"
           else
             npm run test:update -- "$SETUP"
@@ -213,7 +216,7 @@ jobs:
   publish:
     # Only once the Windows update has been tried.
     needs: update-check
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write

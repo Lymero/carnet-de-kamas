@@ -1,0 +1,62 @@
+name: Start a release
+
+# A button to release from any browser, a phone included: Actions › Start a release › Run workflow.
+# It puts the version tag on main's latest commit and starts the Release workflow on it, like
+# pushing the tag from a computer.
+#
+# A version tag can't be moved or deleted once created (the "Protect version tags" ruleset), so
+# everything that can be checked quickly is checked first.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: start-release
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag
+      actions: write # read CI's result, start the Release workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Runs no code from the repository or its dependencies: it only reads two files.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check this commit is ready to release
+        run: |
+          VERSION=$(jq -r .version package.json)
+          TAG="v$VERSION"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not a version to release"; exit 1; }
+          grep -q "^## $VERSION " CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
+
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
+          test "$passed" -gt 0 || { echo "::error::CI has not passed on main's latest commit: wait for it, or fix it"; exit 1; }
+
+          # A tag already on this commit is a first try that stopped halfway.
+          tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2> /dev/null) || tagged=""
+          test -z "$tagged" || test "$tagged" = "$GITHUB_SHA" || {
+            echo "::error::$TAG is already on another commit: set a new version in package.json and CHANGELOG.md"
+            exit 1
+          }
+          if gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2> /dev/null; then
+            echo "::error::$TAG is already released"
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "TAGGED=$tagged" >> "$GITHUB_ENV"
+
+      - name: Create the tag
+        if: env.TAGGED == ''
+        run: gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent
+
+      # A tag created with the workflow's own token starts nothing by itself.
+      - name: Start the Release workflow on the tag
+        run: gh workflow run release.yml --ref "$TAG"
