@@ -5,34 +5,41 @@ name: Release
 # version, and CHANGELOG.md must have a section for it.
 #
 # The release also carries the update feed, latest.json, which installed apps read to
-# update themselves (plugins.updater in src-tauri/tauri.conf.json). The installers are
-# signed for the updater with the TAURI_SIGNING_PRIVATE_KEY secret, the private half of
-# the public key in tauri.conf.json (see "Making a release" in the README).
+# update themselves (plugins.updater in src-tauri/tauri.conf.json).
+#
+# Who can do what, so that code from a dependency never meets a secret:
+#   build    compiles hundreds of third-party packages: no secret, a read-only token
+#   sign     holds the updater key (the "release" environment, which can ask for an
+#            approval): runs the Tauri CLI on finished files, and no install script
+#   publish  the only job that can write to the repository: runs nothing but gh
+#
+# A pull request that changes the release files rehearses all of it but publishing, with a
+# throwaway key.
 
 on:
   push:
     tags: ["v*.*.*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "src-tauri/tauri.release.conf.json", "scripts/updater-*.js"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    outputs:
-      release-id: ${{ steps.draft.outputs.id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: npm ci
 
       - name: Check the tag matches package.json and CHANGELOG.md
+        if: github.event_name == 'push'
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./package.json').version")" = "$VERSION"
@@ -41,24 +48,6 @@ jobs:
       - run: npm run check
       - run: npm run test:coverage
       - run: npm run test:e2e
-
-      - name: Create the draft release, with that version's CHANGELOG section as notes
-        id: draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          {
-            echo "**Installation:** download the installer for your system below (Windows: \`…-setup.exe\`, macOS: \`.dmg\`, Linux: \`.AppImage\` or \`.deb\`), then run it. No other software is needed."
-            echo
-            awk -v v="$VERSION" '$0 ~ "^## " v " " {found=1; next} /^## / {found=0} found' CHANGELOG.md
-          } > notes.md
-          # Take the id from the creation itself: a draft is not yet linked to its tag, so
-          # looking it up by tag name finds nothing.
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$GITHUB_REF_NAME" \
-            -f name="Carnet de Kamas $VERSION" -F draft=true -F body=@notes.md --jq .id)
-          test -n "$ID"
-          echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   build:
     needs: verify
@@ -75,11 +64,11 @@ jobs:
             args: ""
     runs-on: ${{ matrix.os }}
     steps:
+      # No build cache here: a release is only made of what this run downloads and checks.
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
 
       - name: Install the Linux libraries Tauri needs
         if: runner.os == 'Linux'
@@ -91,105 +80,152 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
       - run: npm ci
 
-      - name: Refuse to build without a release to upload to, or without the updater key
+      # tauri.release.conf.json turns on the updater artifacts (the macOS .app.tar.gz), which
+      # Tauri only makes when it has a key to sign them. Every build script can read this one,
+      # so it is made for this run and trusted by nobody; the sign job makes the real signatures.
+      - name: Build the installers, with a throwaway updater key
         shell: bash
         env:
-          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # Lets the .dmg get its window layout, which Tauri skips on CI by default.
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: |
-          test -n "${{ needs.verify.outputs.release-id }}"
-          test "$HAS_KEY" = true || {
+          npx tauri signer generate --ci --write-keys throwaway.key > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY="$(cat throwaway.key)"
+          export TAURI_SIGNING_PRIVATE_KEY
+          npx tauri build ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+      - name: Collect the installers, under the names they are released with
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir installers
+          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*-setup.exe' -o -name '*.msi' \
+            -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) |
+            while IFS= read -r file; do
+              name=$(basename "$file")
+              # The only one Tauri names without its version.
+              name="${name/%.app.tar.gz/_${VERSION}_universal.app.tar.gz}"
+              mv "$file" "installers/${name// /.}"
+            done
+          ls -l installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          path: installers/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    # The only job that sees the updater key.
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Only the Tauri CLI is used, and no package gets to run an install script.
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: release/assets
+
+      - name: Check every system's installers are there
+        run: |
+          ls release/assets
+          for ending in -setup.exe .msi .dmg .AppImage .deb .rpm .app.tar.gz; do
+            test "$(find release/assets -name "*$ending" | wc -l)" = 1 || { echo "::error::expected one $ending"; exit 1; }
+          done
+
+      - name: Sign the updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            npx tauri signer generate --ci --write-keys "$RUNNER_TEMP/rehearsal.key" > /dev/null
+            TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/rehearsal.key")"
+          fi
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" || {
             echo "::error::The TAURI_SIGNING_PRIVATE_KEY secret is missing: installed apps could not trust this release's updates."
             exit 1
           }
+          VERSION=$(node -p "require('./package.json').version")
+          for file in release/assets/*; do
+            case "$file" in *.dmg) continue ;; esac # for a first install only, never an update
+            npx tauri signer sign --app-version "$VERSION" "$file" > /dev/null
+          done
 
-      # tauri.release.conf.json turns on the updater artifacts (signed installers, plus the
-      # macOS .app.tar.gz). Local builds leave them off, so they need no key.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Write the update feed (latest.json), and the release notes from the CHANGELOG section
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          awk -v v="$VERSION" '$0 ~ "^## " v " " {found=1; next} /^## / {found=0} found' CHANGELOG.md > changes.md
+          {
+            echo "**Installation:** download the installer for your system below (Windows: \`…-setup.exe\`, macOS: \`.dmg\`, Linux: \`.AppImage\` or \`.deb\`), then run it. No other software is needed."
+            echo
+            cat changes.md
+          } > release/notes.md
+          ls release/assets | jq -R . | jq -s . > assets.json
+          node scripts/updater-manifest.js "$VERSION" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" \
+            assets.json release/assets changes.md > latest.json
+          mv latest.json release/assets/
+          cat release/assets/latest.json
+      - uses: actions/upload-artifact@v7
         with:
-          releaseId: ${{ needs.verify.outputs.release-id }}
-          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
-          # The publish job writes latest.json once every system's build is uploaded, so
-          # parallel builds never race to edit it.
-          uploadUpdaterJson: false
+          name: release
+          path: release/
+          retention-days: 7
 
   update-check:
     # The Windows installer about to be published, tried as an update of the previous release.
-    needs: [verify, build]
+    needs: sign
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
 
       - name: Install the previous release, update it, and check the app opens with its data
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The draft's assets are fetched by id: the release is not yet linked to its tag.
-          fetch() {
-            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ needs.verify.outputs.release-id }}/assets" --paginate \
-              --jq ".[] | select(.name | endswith(\"$1\")) | .id")
-            test -n "$ID"
-            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > "$2"
-          }
-          fetch "-setup.exe" update-setup.exe
-          fetch "-setup.exe.sig" update-setup.exe.sig
-          npm run test:update -- update-setup.exe update-setup.exe.sig
+          SETUP=$(echo release/assets/*-setup.exe)
+          # A rehearsal's signature is made with a throwaway key: only a release's can be checked.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            npm run test:update -- "$SETUP" "$SETUP.sig"
+          else
+            npm run test:update -- "$SETUP"
+          fi
 
   publish:
-    # Only once every installer is uploaded, so nobody sees a half-filled release, and the
-    # Windows update has been tried.
-    needs: [verify, build, update-check]
+    # Only once the Windows update has been tried.
+    needs: update-check
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/download-artifact@v8
         with:
-          node-version: 24
-
-      - name: Check every system's installers are attached
+          name: release
+          path: release
+      # gh fills a draft and publishes it last, so nobody sees a half-filled release.
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASE="repos/$GITHUB_REPOSITORY/releases/${{ needs.verify.outputs.release-id }}"
-          gh api "$RELEASE/assets" --paginate --jq '.[] | [.id, .name] | @tsv' > assets.tsv
-          cut -f2 assets.tsv | jq -R . | jq -s . > assets.json
-          cat assets.json
-          for pattern in '-setup.exe"' '.msi"' '.dmg"' '.AppImage"' '.deb"' '.app.tar.gz"'; do
-            grep -qF -- "$pattern" assets.json || { echo "missing an asset ending in ${pattern%\"}"; exit 1; }
-          done
-
-      - name: Attach the update feed (latest.json), with that version's CHANGELOG section as notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          mkdir sigs
-          # The draft's assets are fetched by id: the release is not yet linked to its tag.
-          grep -P '\t.*\.sig$' assets.tsv | while IFS=$'\t' read -r id name; do
-            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "sigs/$name"
-          done
-          awk -v v="$VERSION" '$0 ~ "^## " v " " {found=1; next} /^## / {found=0} found' CHANGELOG.md > notes.md
-          node scripts/updater-manifest.js "$VERSION" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
-            assets.json sigs notes.md > latest.json
-          cat latest.json
-          gh api "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/${{ needs.verify.outputs.release-id }}/assets?name=latest.json" \
-            -X POST -H "Content-Type: application/json" --input latest.json --jq .name
-
-      - name: Publish the release, once every system's installers are attached
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release create "$GITHUB_REF_NAME" release/assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Carnet de Kamas ${GITHUB_REF_NAME#v}" --notes-file release/notes.md
