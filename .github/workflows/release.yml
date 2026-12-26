@@ -100,6 +100,11 @@ jobs:
           npx tauri signer generate --ci --write-keys throwaway.key > /dev/null
           TAURI_SIGNING_PRIVATE_KEY="$(cat throwaway.key)"
           export TAURI_SIGNING_PRIVATE_KEY
+          # The Intel Mac is slow and builds the app twice, once for each kind of Mac: the full
+          # optimization of src-tauri/Cargo.toml takes it 17 minutes, for a slightly smaller app.
+          if [ "$RUNNER_OS" = macOS ]; then
+            export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          fi
           npx tauri build ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
 
       - name: Collect the installers, under the names they are released with
