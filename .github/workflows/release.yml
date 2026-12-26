@@ -52,15 +52,17 @@ jobs:
       - run: npm run test:coverage
       - run: npm run test:e2e
 
+  # Starts along with the checks, to save their time: nothing is signed or published if they fail.
   build:
-    needs: verify
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             args: ""
-          - os: macos-latest
+          # An Intel machine, though the app is for both: GitHub often has no Apple silicon one free
+          # ("capacity constraints"), and cancels the job after 15 minutes.
+          - os: macos-26-intel
             args: --target universal-apple-darwin
           # The oldest supported Ubuntu, so the Linux builds run on as many distributions as possible.
           - os: ubuntu-22.04
@@ -123,7 +125,7 @@ jobs:
 
   sign:
     # The only job that sees the updater key.
-    needs: build
+    needs: [verify, build]
     runs-on: ubuntu-latest
     environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
     steps:

@@ -296,8 +296,8 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
    _Start a release_ › _Run workflow_ (`.github/workflows/start-release.yml`) creates the tag and starts
    the next step. A published release and its tag are locked, so never create the tag with a temporary release.
 4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
-   and `CHANGELOG.md` agree and runs the checks and browser tests. It then builds the installers
-   on Windows, macOS and Linux.
+   and `CHANGELOG.md` agree and runs the checks and browser tests. At the same time, it builds the
+   installers on Windows, macOS and Linux. It goes on only if all of that succeeds.
 5. If the `release` environment asks for an approval (see below), the workflow waits there: open the
    run on GitHub, then _Review deployments_ › _release_ › _Approve and deploy_.
 6. It signs the updates, writes the update feed (`latest.json`, built by
