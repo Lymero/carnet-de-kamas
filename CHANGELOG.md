@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The ingredients and the FM calculation stay open** in _Nouvelle opération_ when you click elsewhere.
+  Their button closes them, and the form still starts folded for the next item.
+
+### Fixed
+
+- **_Déjà vendu_ is ticked only by its box and its text**, not by the empty space on the rest of the
+  line. Same for _Vendu_ when editing.
+- **A long recipe no longer spills over _Bénéfice prévu_ and _Ajouter_**: with the ingredients open, the
+  FM and _Vente prévue_ lines were drawn on top of them.
+
 ## 3.8.0 (2026-12-25)
 
 ### Changed
