@@ -476,8 +476,11 @@ input.kamas {
 }
 
 /* The amounts as one sum: names on the left, every amount in the same column on the right. A
-   button at the left end of the field opens what the amount can be worked out from. */
+   button at the left end of the field opens what the amount can be worked out from.
+   isolation: the z-indexes in the lines only order them among themselves, so that they stay under
+   the form's sticky footer. */
 .sum {
+  isolation: isolate;
   display: grid;
   gap: 10px;
   padding: 12px;

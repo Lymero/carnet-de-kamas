@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A long recipe no longer spills over _Bénéfice prévu_ and _Ajouter_**: with the ingredients open, the
+  FM and _Vente prévue_ lines were drawn on top of them.
+
 ## 3.8.0 (2026-12-25)
 
 ### Changed

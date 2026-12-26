@@ -401,6 +401,35 @@ test("Ajouter stays in view with a long recipe, and every field can be reached",
   await expect(page.locator("#f-submit")).toBeInViewport({ ratio: 1 });
 });
 
+test("the amounts of a long recipe slide under the profit and Ajouter, not over them", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page);
+  await pickCatalogItem(page, "sangle ouare", "Sangle Ouare");
+  await openRecipeFolds(page);
+  // Every position on the way down: which amount meets the footer depends on the scrolling.
+  const over = await page.evaluate(() => {
+    const body = document.querySelector(".form-body");
+    const foot = document.querySelector(".form-foot");
+    const found = new Set();
+    let overlaps = 0;
+    for (let top = 0; top <= body.scrollHeight - body.clientHeight; top += 10) {
+      body.scrollTop = top;
+      const box = foot.getBoundingClientRect();
+      for (const el of body.querySelectorAll(".sum label, .sum input, .sum summary")) {
+        const { left, right, top: y1, bottom: y2 } = el.getBoundingClientRect();
+        const y = (Math.max(y1, box.top) + Math.min(y2, box.bottom)) / 2;
+        if (y1 >= box.bottom || y2 <= box.top || right === left) continue;
+        overlaps++;
+        const hit = document.elementFromPoint((left + right) / 2, y);
+        if (!foot.contains(hit)) found.add(el.id || el.textContent.trim() || el.tagName);
+      }
+    }
+    return { overlaps, found: [...found] };
+  });
+  expect(over.overlaps, "nothing met the footer: the recipe is too short for this test").toBeGreaterThan(0);
+  expect(over.found, "shown over the footer").toEqual([]);
+});
+
 test("a price remembered from an earlier craft fills the cost of the next item at once", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
