@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- **The ingredients and the FM calculation stay open** in _Nouvelle opération_ when you click elsewhere.
+  Their button closes them, and the form still starts folded for the next item.
+
 ### Fixed
 
 - **A long recipe no longer spills over _Bénéfice prévu_ and _Ajouter_**: with the ingredients open, the

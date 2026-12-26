@@ -16,7 +16,6 @@ import { evaluateKamas, formatKamas, formatPercent, isKamas, ratioPercent, signC
 import { itemHistory } from "../domain/stats.js";
 import { normalize, plural } from "../domain/text.js";
 import { attachAutocomplete } from "./autocomplete.js";
-import { closeOnClickOutside } from "./dismiss.js";
 import {
   loadTaxPreference,
   newTradeTaxChoice,
@@ -250,10 +249,6 @@ export function mountEntryForm(form, { state, actions, onAdded }) {
       if (fold.dataset.fold) recipeOpen = fold.open;
     },
     true, // it does not bubble
-  );
-  closeOnClickOutside(
-    () => /** @type {HTMLDetailsElement[]} */ ($$("details.fold[open]", form)),
-    (fold) => (fold.open = false),
   );
   el.qty.addEventListener("input", () => {
     draft.setQuantity(Number(el.qty.value.trim()));

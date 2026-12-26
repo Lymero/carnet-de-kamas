@@ -206,19 +206,34 @@ test("« Vider » empties the form", async ({ page }) => {
   await expect(page.locator("#f-preview b")).toHaveText("—");
 });
 
-test("a click outside an open fold closes it; typed FM cost is written with separators", async ({ page }) => {
+test("the ingredients and the FM calculation stay open until their button is clicked again", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  await page.locator("#f-fm summary").click();
+  const ingredients = page.locator('details[data-fold="ing"]');
   const fm = page.locator("#f-fm details");
-  await expect(fm).toHaveJSProperty("open", true);
-  await page.fill("#f-runes", "100000");
-  // A click inside keeps it open.
-  await page.locator('[data-bal="kb"]').click();
-  await expect(fm).toHaveJSProperty("open", true);
-  await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
+  await ingredients.locator("summary").click();
+  await fm.locator("summary").click();
+  // Clicks elsewhere: in the form, in the other fold, and in the rest of the page.
   await page.locator("h2", { hasText: "Nouvelle opération" }).click();
+  await page.locator("#f-exp").click();
+  await page.locator("[data-ing]").first().click();
+  await page.locator('[data-bal="kb"]').click();
+  await page.locator('#tabs a[data-v="analyse"]').click();
+  await expect(ingredients).toHaveJSProperty("open", true);
+  await expect(fm).toHaveJSProperty("open", true);
+
+  await ingredients.locator("summary").click();
+  await expect(ingredients).toHaveJSProperty("open", false);
+  await expect(fm).toHaveJSProperty("open", true);
+  await fm.locator("summary").click();
   await expect(fm).toHaveJSProperty("open", false);
+});
+
+test("a typed FM cost is written with separators", async ({ page }) => {
+  await openApp(page);
+  await page.fill("#f-runes", "100000");
+  await page.locator("#f-exp").click();
+  await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
 });
 
 test("FM is 0 until typed, and adds up to the investment", async ({ page }) => {
