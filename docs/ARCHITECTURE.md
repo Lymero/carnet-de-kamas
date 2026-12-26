@@ -168,8 +168,9 @@ history toolbar is not rebuilt while one of its controls has focus.
 - `sort.js`: click-to-sort shared by Historique, Par objet (sortable headers) and En cours (a header
   on the same grid columns as its rows): columns describe their sort value and first direction; a second click reverses.
 - `dismiss.js`: `closeOnClickOutside`, the one click-away-to-close behaviour, used by the dialog
-  (`dialogs.js`, so every dialog content) and the recipe folds (`entry-form.js`). Any new panel
-  that opens should use it rather than its own listeners.
+  (`dialogs.js`, so every dialog content). Any new panel that opens over the page should use it
+  rather than its own listeners. The entry form's folds (ingredients, FM before / after) don't: they
+  stay open until their button is clicked again, or the form starts on another item.
 - `hdv-tax.js`: the tax `<select>` options (form, sale form, edit dialog) and the rate the
   form remembers in `localStorage` (a per-device convenience; trades store their own rate).
 - `dom.js`: `$`, `need` (an element that must be there), `$$`, `closest` for delegated events, `toast`, `runAction`, `renderKeepingFocus`.

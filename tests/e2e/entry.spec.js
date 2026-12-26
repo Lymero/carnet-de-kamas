@@ -206,19 +206,56 @@ test("« Vider » empties the form", async ({ page }) => {
   await expect(page.locator("#f-preview b")).toHaveText("—");
 });
 
-test("a click outside an open fold closes it; typed FM cost is written with separators", async ({ page }) => {
+test("the ingredients and the FM calculation stay open until their button is clicked again", async ({ page }) => {
   await openApp(page);
   await pickCatalogItem(page, "cape d og", "Cape d'Ogivol");
-  await page.locator("#f-fm summary").click();
+  const ingredients = page.locator('details[data-fold="ing"]');
   const fm = page.locator("#f-fm details");
-  await expect(fm).toHaveJSProperty("open", true);
-  await page.fill("#f-runes", "100000");
-  // A click inside keeps it open.
-  await page.locator('[data-bal="kb"]').click();
-  await expect(fm).toHaveJSProperty("open", true);
-  await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
+  await ingredients.locator("summary").click();
+  await fm.locator("summary").click();
+  // Clicks elsewhere: in the form, in the other fold, and in the rest of the page.
   await page.locator("h2", { hasText: "Nouvelle opération" }).click();
+  await page.locator("#f-exp").click();
+  await page.locator("[data-ing]").first().click();
+  await page.locator('[data-bal="kb"]').click();
+  await page.locator('#tabs a[data-v="analyse"]').click();
+  await expect(ingredients).toHaveJSProperty("open", true);
+  await expect(fm).toHaveJSProperty("open", true);
+
+  await ingredients.locator("summary").click();
+  await expect(ingredients).toHaveJSProperty("open", false);
+  await expect(fm).toHaveJSProperty("open", true);
+  await fm.locator("summary").click();
   await expect(fm).toHaveJSProperty("open", false);
+});
+
+test("a typed FM cost is written with separators", async ({ page }) => {
+  await openApp(page);
+  await page.fill("#f-runes", "100000");
+  await page.locator("#f-exp").click();
+  await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
+});
+
+test("the sold box is ticked by its text, not by the empty rest of its line", async ({ page }) => {
+  /** Clicks at the far right of the box's line, then on its text. @param {string} id @param {string} container */
+  const clickLineThenText = async (id, container) => {
+    const box = page.locator(id);
+    const label = page.locator(`label[for="${id.slice(1)}"]`);
+    const text = await label.boundingBox();
+    const line = await page.locator(container).boundingBox();
+    await page.mouse.click(line.x + line.width - 40, text.y + text.height / 2);
+    await expect(box).not.toBeChecked();
+    await page.mouse.click(text.x + text.width - 5, text.y + text.height / 2);
+    await expect(box).toBeChecked();
+  };
+  await page.setViewportSize({ width: 1280, height: 1000 }); // the whole form, nothing under its footer
+  await openApp(page);
+  await clickLineThenText("#f-sold", ".form-body");
+  await page.click("#f-reset");
+
+  await addTrade(page, { item: "Gelano", cost: "1m", expected: "2m" });
+  await page.locator(".open-row .it").first().click();
+  await clickLineThenText("#e-sold", "#dlg");
 });
 
 test("FM is 0 until typed, and adds up to the investment", async ({ page }) => {
@@ -399,6 +436,35 @@ test("Ajouter stays in view with a long recipe, and every field can be reached",
   });
   expect(covered, "the footer covers the focused field").toBe(false);
   await expect(page.locator("#f-submit")).toBeInViewport({ ratio: 1 });
+});
+
+test("the amounts of a long recipe slide under the profit and Ajouter, not over them", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page);
+  await pickCatalogItem(page, "sangle ouare", "Sangle Ouare");
+  await openRecipeFolds(page);
+  // Every position on the way down: which amount meets the footer depends on the scrolling.
+  const over = await page.evaluate(() => {
+    const body = document.querySelector(".form-body");
+    const foot = document.querySelector(".form-foot");
+    const found = new Set();
+    let overlaps = 0;
+    for (let top = 0; top <= body.scrollHeight - body.clientHeight; top += 10) {
+      body.scrollTop = top;
+      const box = foot.getBoundingClientRect();
+      for (const el of body.querySelectorAll(".sum label, .sum input, .sum summary")) {
+        const { left, right, top: y1, bottom: y2 } = el.getBoundingClientRect();
+        const y = (Math.max(y1, box.top) + Math.min(y2, box.bottom)) / 2;
+        if (y1 >= box.bottom || y2 <= box.top || right === left) continue;
+        overlaps++;
+        const hit = document.elementFromPoint((left + right) / 2, y);
+        if (!foot.contains(hit)) found.add(el.id || el.textContent.trim() || el.tagName);
+      }
+    }
+    return { overlaps, found: [...found] };
+  });
+  expect(over.overlaps, "nothing met the footer: the recipe is too short for this test").toBeGreaterThan(0);
+  expect(over.found, "shown over the footer").toEqual([]);
 });
 
 test("a price remembered from an earlier craft fills the cost of the next item at once", async ({ page }) => {

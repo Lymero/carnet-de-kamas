@@ -77,7 +77,7 @@ export async function pickCatalogItem(page, query, expectedName) {
  * @param {import("@playwright/test").Page} page
  */
 export async function openRecipeFolds(page) {
-  // Opened directly: clicking one summary would close the other (a click outside it).
+  // Opened directly: clicking its button would close a fold that is already open.
   await page
     .locator("#addForm details.fold")
     .evaluateAll((folds) => folds.forEach((d) => /** @type {HTMLDetailsElement} */ (d.open = true)));

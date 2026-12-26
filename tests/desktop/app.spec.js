@@ -142,6 +142,20 @@ test("keeps the FM sessions of an item after a restart", async () => {
   expect(gelano).toMatchObject({ cost: 950000, runes: 830000 });
 });
 
+test("removes an FM session, and puts it back with the investment as it was", async () => {
+  // The sessions are still open from the test before.
+  const investment = async () => {
+    const saved = JSON.parse(await readFile(dataFile, "utf8"));
+    return Object.values(saved.trades).find((doc) => doc.item === "Gelano").cost;
+  };
+  await page.locator(".forge li").nth(1).getByRole("button").click();
+  await expect(page.locator(".forge li")).toHaveCount(1);
+  await expect.poll(investment).toBe(470000);
+  await page.locator(".toast").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator(".forge li")).toHaveCount(2);
+  await expect.poll(investment).toBe(950000);
+});
+
 test("uses the fonts shipped with the app", async () => {
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>

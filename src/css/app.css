@@ -425,8 +425,10 @@ input.kamas {
   opacity: 0.5;
   cursor: default;
 }
+/* As wide as the box and its text: a click on the empty rest of the line must not tick it. */
 .check {
   display: flex;
+  width: fit-content;
   gap: 8px;
   align-items: center;
   font-size: 14px;
@@ -476,8 +478,11 @@ input.kamas {
 }
 
 /* The amounts as one sum: names on the left, every amount in the same column on the right. A
-   button at the left end of the field opens what the amount can be worked out from. */
+   button at the left end of the field opens what the amount can be worked out from.
+   isolation: the z-indexes in the lines only order them among themselves, so that they stay under
+   the form's sticky footer. */
 .sum {
+  isolation: isolate;
   display: grid;
   gap: 10px;
   padding: 12px;

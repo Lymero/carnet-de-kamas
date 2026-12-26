@@ -1,6 +1,6 @@
 /**
- * @file Click away to close: the one behaviour shared by every panel that opens over or
- * inside the page (the dialog, the recipe folds).
+ * @file Click away to close: the one behaviour shared by every panel that opens over the page
+ * (the dialog). The entry form's folds are part of the form: only their button closes them.
  *
  * A panel closes when a click both starts and ends outside it, so a text selection dragged
  * past its edge keeps it open, and a click that opens a panel never closes it at once (only
