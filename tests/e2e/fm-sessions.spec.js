@@ -107,6 +107,55 @@ test("the session being typed survives a live update; the sale form takes its pl
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+/** Adds a session with a typed cost to the item, from its row. */
+async function addSession(page, date, cost) {
+  await fmButton(page).click();
+  await page.fill("#m-date", date);
+  await page.fill("#m-cost", cost);
+  await page.press("#m-cost", "Enter");
+  await expect(page.locator(".forge")).toHaveCount(0);
+}
+
+test("putting back a session restores an investment edited to less than the FM", async ({ page }) => {
+  await rowOf(page).locator(".it b").click();
+  await page.fill("#e-cost", "100k");
+  await page.click("#e-save");
+  await fmButton(page).click();
+  await page.locator(".forge li button").click();
+  await expect(page.locator(".forge li")).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator(".forge li")).toHaveCount(1);
+  await rowOf(page).locator(".it b").click();
+  await expect(page.locator("#e-cost")).toHaveValue(/^100\s000$/);
+});
+
+test("selling part of a lot shares its sessions; undoing the sale puts them back", async ({ page }) => {
+  await addSession(page, "2026-01-12", "480k");
+  await rowOf(page).locator(".it b").click();
+  await page.fill("#e-qty", "10");
+  await page.click("#e-save");
+
+  const sell = async () => {
+    await rowOf(page).getByRole("button", { name: "Vendu" }).click();
+    await page.fill("#s-qty", "4");
+    await page.getByRole("button", { name: "Confirmer" }).click();
+    await expect(page.locator(".toast")).toContainText("Kokulte vendu (4 sur 10)");
+  };
+  await sell();
+  await fmButton(page).click();
+  await expect(page.locator(".forge li")).toHaveText([/10\/01\/26\s*210\s000/, /12\/01\/26\s*288\s000/]);
+  await page.locator(".toast").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator(".toast")).toContainText("Kokulte remis en vente");
+  await expect(page.locator(".forge li")).toHaveText([/350\s000/, /480\s000/]);
+  await page.getByRole("button", { name: "Fermer" }).click();
+
+  // The sold part keeps its share too, shown in the edit dialog from Historique.
+  await sell();
+  await page.click('#tabs a[data-v="historique"]');
+  await page.locator("#h-results tbody tr", { hasText: "4×" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/332\sk \(140\sk le 10\/01\/26, 192\sk le 12\/01\/26\)/);
+});
+
 for (const width of [380, 500, 800, 1100, 1280]) {
   test(`the row and its sessions fit a ${width} px window`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

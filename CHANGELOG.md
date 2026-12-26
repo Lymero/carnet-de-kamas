@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.8.1 (2026-12-26)
 
 ### Changed
 
@@ -13,6 +13,8 @@
   line. Same for _Vendu_ when editing.
 - **A long recipe no longer spills over _Bénéfice prévu_ and _Ajouter_**: with the ingredients open, the
   FM and _Vente prévue_ lines were drawn on top of them.
+- **Putting back a removed FM session restores the investment exactly**, even when it had been edited to
+  less than the FM.
 
 ## 3.8.0 (2026-12-25)
 

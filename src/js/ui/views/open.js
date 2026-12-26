@@ -226,12 +226,12 @@ export function createOpenView({ actions, openEditor, redo }) {
       case "fm-remove": {
         const session = fmSessions(trade)[Number(button.dataset.session)];
         runAction(button, async () => {
-          await actions.removeFmSession(trade.id, session);
+          const taken = await actions.removeFmSession(trade.id, session);
           $("#m-cost", root)?.focus();
           toast(`Session du ${formatShortDate(session.date)} supprimée`, UNDO_MS, {
             label: "Annuler",
             onClick: () =>
-              actions.addFmSession(trade.id, session).then(
+              actions.restoreFmSession(trade.id, session, taken).then(
                 () => toast("Session remise"),
                 (error) => toast(error.message),
               ),

@@ -87,3 +87,29 @@ test("remembered unit prices are saved and offered again", async ({ page }) => {
   await page.locator(`#recipeBox input[data-ing="${ingredient}"]`).fill("");
   await expect(page.locator("#f-cost")).toHaveValue("");
 });
+
+test("FM sessions are saved, and still there after a reload", async ({ page }) => {
+  await openApp(page, { catalog: false });
+  const item = uniqueItem("Anneau");
+  await page.fill("#f-runes", "350k");
+  await addTrade(page, { item, cat: "resale", cost: "1m", expected: "3m", date: "2026-01-13" });
+  const row = page.locator(".open-row", { hasText: item });
+  await row.getByRole("button", { name: "FM", exact: true }).click();
+  await page.fill("#m-date", "2026-01-14");
+  await page.fill("#m-cost", "480k");
+  await page.press("#m-cost", "Enter");
+  await expect(page.locator(".toast")).toContainText("session ajoutée");
+  const saved = Object.values((await readDataFile()).trades).find((doc) => doc.item === item);
+  expect(saved).toMatchObject({
+    cost: 1_830_000,
+    runes: 830_000,
+    fmSessions: [
+      { date: "2026-01-13", amount: 350_000 },
+      { date: "2026-01-14", amount: 480_000 },
+    ],
+  });
+
+  await page.reload();
+  await row.getByRole("button", { name: "FM", exact: true }).click();
+  await expect(page.locator(".forge li")).toHaveText([/350\s000/, /480\s000/]);
+});

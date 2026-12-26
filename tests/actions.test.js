@@ -264,3 +264,17 @@ test("an FM session without a readable cost or date is refused, naming the field
   await assert.rejects(actions.addFmSession(trade.id, { date: "", amount: 1 }), { fields: ["fmSessions"] });
   assert.equal(state.get().trades[0].cost, draft.cost);
 });
+
+test("a removed FM session is put back with the investment as it was", async () => {
+  const { state, actions } = setup();
+  // The second investment was edited to less than its FM: removing the session stops it at 0.
+  for (const cost of [2_000_000, 100_000]) {
+    const { trade } = await actions.addTrade({ ...draft, cost, runes: 350_000 });
+    const now = () => state.get().trades.find((t) => t.id === trade.id);
+    const session = { date: trade.date, amount: 350_000 };
+    const taken = await actions.removeFmSession(trade.id, session);
+    assert.deepEqual([now().cost, now().runes], [Math.max(0, cost - 350_000), undefined]);
+    await actions.restoreFmSession(trade.id, session, taken);
+    assert.deepEqual([now().cost, now().runes], [cost, 350_000]);
+  }
+});

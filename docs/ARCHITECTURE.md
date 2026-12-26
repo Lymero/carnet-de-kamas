@@ -139,7 +139,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 ### Application
 
 - `state.js`: `createState` returns `{ get, set, subscribe }`; `set` reports which keys changed.
-- `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `addFmSession`, `removeFmSession`, `removeTrade`, `importDrafts`,
+- `actions.js`: `addTrade`, `updateTrade`, `sell`, `undoSale`, `addFmSession`, `removeFmSession`, `restoreFmSession`, `removeTrade`, `importDrafts`,
   `rememberPrices`. Failures throw `ActionError` whose message is ready to show, with the trade
   fields refused (`fields`, from `tradeProblems`) so the UI can point at them. `undoSale` refuses when
   the trade was changed since the sale; an import is a single write (`TradeStore.saveAll`), so a failed
