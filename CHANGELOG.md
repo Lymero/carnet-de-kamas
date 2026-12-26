@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The top right corner is quiet when all is well**: the number of trades (already on the _Historique_
+  tab) and _enregistré sur ce PC_ are gone. Problems with saving or loading still show there. Hover the
+  app's name to see where the data file is.
+
+### Fixed
+
+- **Messages in the header line up with the theme button**, and go under the title in a narrow window
+  instead of pushing the button out of its corner.
+
 ## 3.8.1 (2026-12-26)
 
 ### Changed

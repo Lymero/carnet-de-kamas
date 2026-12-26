@@ -93,8 +93,9 @@ async function stopApp() {
 }
 
 test("opens on the data file, says where it is, and backs it up", async () => {
-  await expect(page.locator("#status")).toHaveText("1 opération · enregistré sur ce PC");
-  await expect(page.locator("#status")).toHaveAttribute("title", `Fichier de données : ${dataFile}`);
+  await expect(page.locator("#c-all")).toHaveText("1");
+  await expect(page.locator("#status")).toBeEmpty(); // no warning
+  await expect(page.locator("h1")).toHaveAttribute("title", `Fichier de données : ${dataFile}`);
   await expect(page.locator(".open-row")).toContainText("Kokulte");
   await access(join(dir, "carnet.backup.json"));
 });
@@ -108,7 +109,7 @@ test("saves a new trade to the data file", async () => {
   await page.selectOption("#f-tax", "2");
   await page.click("#f-submit");
   await expect(page.locator(".toast")).toContainText("Gelano ajouté");
-  await expect(page.locator("#status")).toHaveText("2 opérations · enregistré sur ce PC");
+  await expect(page.locator("#c-all")).toHaveText("2");
 
   const saved = JSON.parse(await readFile(dataFile, "utf8"));
   const gelano = Object.values(saved.trades).find((doc) => doc.item === "Gelano");
@@ -134,7 +135,7 @@ test("keeps the FM sessions of an item after a restart", async () => {
 
   await stopApp();
   await startApp();
-  await expect(page.locator("#status")).toHaveText("2 opérations · enregistré sur ce PC");
+  await expect(page.locator("#c-all")).toHaveText("2");
   await fm().click();
   await expect(page.locator(".forge li")).toHaveText([/12\/01\/26\s*350\s000/, /14\/01\/26\s*480\s000/]);
   const saved = JSON.parse(await readFile(dataFile, "utf8"));
@@ -169,7 +170,7 @@ test("starts without any console message (nothing blocked by the security policy
   page.on("console", (message) => messages.push(`${message.type()}: ${message.text()}`));
   page.on("pageerror", (error) => messages.push(`page error: ${error.message}`));
   await page.reload();
-  await expect(page.locator("#status")).toHaveText(/enregistré sur ce PC$/);
+  await expect(page.locator("#c-all")).toHaveText("2");
   await page.evaluate(() => document.fonts.ready);
   expect(messages).toEqual([]);
 });

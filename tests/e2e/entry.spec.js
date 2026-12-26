@@ -1,10 +1,9 @@
 // The entry form: autocomplete, recipe helper, preview, adding trades.
 import { addTrade, expect, openApp, openRecipeFolds, pickCatalogItem, test } from "./fixtures.js";
 
-test("served without the data API, the status says nothing is saved", async ({ page }) => {
+test("served without the data API, a warning says nothing is saved", async ({ page }) => {
   await openApp(page, { catalog: false });
   await expect(page.locator("#status")).toContainText("Sauvegarde indisponible");
-  await expect(page.locator("#status")).toHaveClass(/warn/);
 });
 
 test("autocomplete suggests catalog items and the recipe helper prices the craft", async ({ page }) => {

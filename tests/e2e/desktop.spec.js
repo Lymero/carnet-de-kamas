@@ -15,8 +15,9 @@ const callsOf = (page) => page.evaluate(() => window.__desktopCalls);
 test("opens the data file, backs it up, and shows where it is", async ({ page }) => {
   await installFakeDesktop(page, { text: stored });
   await openApp(page, { catalog: false });
-  await expect(page.locator("#status")).toHaveText("1 opération · enregistré sur ce PC");
-  await expect(page.locator("#status")).toHaveAttribute("title", /^Fichier de données : .*carnet\.json$/);
+  await expect(page.locator("#c-all")).toHaveText("1");
+  await expect(page.locator("#status")).toBeEmpty(); // no warning
+  await expect(page.locator("h1")).toHaveAttribute("title", /^Fichier de données : .*carnet\.json$/);
   await expect(page.locator(".open-row")).toContainText("Kokulte");
   await expect.poll(() => callsOf(page)).toContain("check_update");
   expect((await callsOf(page)).filter((call) => call !== "check_update")).toEqual([
@@ -31,7 +32,7 @@ test("writes the whole data file on each change", async ({ page }) => {
   await installFakeDesktop(page, { text: stored });
   await openApp(page, { catalog: false });
   await addTrade(page, { item: "Gelano", cat: "resale", cost: "100k", expected: "150k", date: "2026-01-11", tax: 2 });
-  await expect(page.locator("#status")).toHaveText("2 opérations · enregistré sur ce PC");
+  await expect(page.locator("#c-all")).toHaveText("2");
   const file = await fileOf(page);
   const gelano = Object.values(file.trades).find((doc) => doc.item === "Gelano");
   expect(gelano).toMatchObject({ cost: 100000, expected: 150000, hdvTax: 2, schemaVersion: 1 });
@@ -42,7 +43,7 @@ test("writes the whole data file on each change", async ({ page }) => {
 test("starts an empty notebook when there is no data file yet", async ({ page }) => {
   await installFakeDesktop(page, { text: null });
   await openApp(page, { catalog: false });
-  await expect(page.locator("#status")).toHaveText("0 opération · enregistré sur ce PC");
+  await expect(page.locator("#c-all")).toHaveText("0");
   expect(await callsOf(page)).not.toContain("backup_data");
 });
 
@@ -50,7 +51,6 @@ test("an unreadable data file is reported and never written over", async ({ page
   await installFakeDesktop(page, { text: "{ not json" });
   await openApp(page, { catalog: false });
   await expect(page.locator("#status")).toContainText("Impossible d'ouvrir le fichier de données");
-  await expect(page.locator("#status")).toHaveClass(/warn/);
 
   await page.fill("#f-item", "Gelano");
   await page.fill("#f-cost", "1");
@@ -142,5 +142,5 @@ test("an update check that fails changes nothing", async ({ page }) => {
   await openApp(page, { catalog: false });
   await expect.poll(() => callsOf(page)).toContain("check_update");
   await expect(page.locator("#update")).toBeHidden();
-  await expect(page.locator("#status")).toHaveText("1 opération · enregistré sur ce PC");
+  await expect(page.locator("#c-all")).toHaveText("1");
 });

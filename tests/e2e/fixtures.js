@@ -45,7 +45,11 @@ export const test = base.extend({
 export async function openApp(page, { catalog = true } = {}) {
   const catalogLoaded = catalog ? page.waitForResponse(/dofus-data\.json$/) : null;
   await page.goto("/");
-  await expect(page.locator("#status")).not.toHaveText("Chargement…");
+  // Started: the notebook replaced the loading message, or a warning says what is wrong.
+  await expect(async () => {
+    const warning = await page.locator("#status").textContent();
+    if (!warning) await expect(page.locator("#view")).not.toContainText("Chargement", { timeout: 1000 });
+  }).toPass();
   await catalogLoaded;
 }
 
