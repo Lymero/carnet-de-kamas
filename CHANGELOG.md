@@ -9,6 +9,8 @@
 
 ### Fixed
 
+- **_Déjà vendu_ is ticked only by its box and its text**, not by the empty space on the rest of the
+  line. Same for _Vendu_ when editing.
 - **A long recipe no longer spills over _Bénéfice prévu_ and _Ajouter_**: with the ingredients open, the
   FM and _Vente prévue_ lines were drawn on top of them.
 

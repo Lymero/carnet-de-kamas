@@ -236,6 +236,28 @@ test("a typed FM cost is written with separators", async ({ page }) => {
   await expect(page.locator("#f-runes")).toHaveValue(/^100\s000$/);
 });
 
+test("the sold box is ticked by its text, not by the empty rest of its line", async ({ page }) => {
+  /** Clicks at the far right of the box's line, then on its text. @param {string} id @param {string} container */
+  const clickLineThenText = async (id, container) => {
+    const box = page.locator(id);
+    const label = page.locator(`label[for="${id.slice(1)}"]`);
+    const text = await label.boundingBox();
+    const line = await page.locator(container).boundingBox();
+    await page.mouse.click(line.x + line.width - 40, text.y + text.height / 2);
+    await expect(box).not.toBeChecked();
+    await page.mouse.click(text.x + text.width - 5, text.y + text.height / 2);
+    await expect(box).toBeChecked();
+  };
+  await page.setViewportSize({ width: 1280, height: 1000 }); // the whole form, nothing under its footer
+  await openApp(page);
+  await clickLineThenText("#f-sold", ".form-body");
+  await page.click("#f-reset");
+
+  await addTrade(page, { item: "Gelano", cost: "1m", expected: "2m" });
+  await page.locator(".open-row .it").first().click();
+  await clickLineThenText("#e-sold", "#dlg");
+});
+
 test("FM is 0 until typed, and adds up to the investment", async ({ page }) => {
   await openApp(page);
   await page.selectOption("#f-tax", "0");
