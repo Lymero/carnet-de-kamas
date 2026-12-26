@@ -210,19 +210,33 @@ export function createActions({ store, state }) {
    * Removes an FM session from a trade, taking its cost out of the investment.
    * @param {string} id
    * @param {import("./domain/fm.js").FmSession} session  one of `fmSessions(trade)`
-   * @returns {Promise<Trade>} the trade without it
+   * @returns {Promise<number>} what it took out of the investment, for `restoreFmSession`: less than
+   *   the session's cost when the investment was edited to less than its FM
    */
   async function removeFmSession(id, { date, amount }) {
     const trade = currentTrade(id);
     const sessions = fmSessions(trade);
     const index = sessions.findIndex((s) => s.date === date && s.amount === amount);
     if (index < 0) throw new ActionError("Cette session n'existe plus.");
-    return persist(
+    const { cost } = await persist(
       withFmSessions(
         trade,
         sessions.filter((_, i) => i !== index),
       ),
     );
+    return trade.cost - cost;
+  }
+
+  /**
+   * Puts back an FM session just removed (undo).
+   * @param {string} id
+   * @param {import("./domain/fm.js").FmSession} session
+   * @param {number} taken  what `removeFmSession` returned
+   * @returns {Promise<Trade>} the trade with the session
+   */
+  async function restoreFmSession(id, session, taken) {
+    const trade = currentTrade(id);
+    return persist({ ...withFmSessions(trade, [...fmSessions(trade), session]), cost: trade.cost + taken });
   }
 
   return {
@@ -235,6 +249,7 @@ export function createActions({ store, state }) {
     undoSale,
     addFmSession,
     removeFmSession,
+    restoreFmSession,
     removeTrade,
     importDrafts,
     rememberPrices,

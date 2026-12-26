@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Putting back a removed FM session restores the investment exactly**, even when it had been edited to
+  less than the FM.
+
 ## 3.8.0 (2026-12-25)
 
 ### Changed
