@@ -1277,7 +1277,13 @@ dialog::backdrop {
   display: grid;
   gap: 12px;
 }
+/* The buttons stay in view when the dialog is taller than the window and scrolls. */
 .dlg .actions {
+  position: sticky;
+  bottom: 0;
+  margin-block: -12px -18px;
+  padding-block: 12px 18px;
+  background: var(--surface);
   display: flex;
   gap: 8px;
   justify-content: flex-end;
@@ -1285,6 +1291,58 @@ dialog::backdrop {
 }
 .dlg .actions .left {
   margin-right: auto;
+}
+/* A field reached with Tab stops above the buttons rather than behind them. */
+.dlg :is(input, select, textarea) {
+  scroll-margin-bottom: 72px;
+}
+/* The recipe recorded with a craft: one line per ingredient, amounts in columns. */
+.recipe {
+  width: 100%;
+  padding: 6px 10px;
+  background: var(--bg);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.recipe caption {
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.recipe th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+}
+.recipe :is(th, td) {
+  padding: 2px 0 2px 12px;
+  vertical-align: baseline;
+}
+.recipe :is(th, td):first-child {
+  width: 1%;
+  padding-left: 0;
+}
+.recipe :is(th:nth-child(n + 3), .num) {
+  text-align: right;
+  white-space: nowrap;
+}
+.recipe :is(.q, .u) {
+  color: var(--muted);
+}
+.recipe :is(tbody, tfoot) td {
+  border-top: 1px solid var(--line);
+}
+.recipe small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
 }
 /* Investment from chat screenshots (ui/purchase-import.js). */
 dialog.wide {

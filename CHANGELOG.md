@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The recipe recorded with a craft is a table** when you edit it: a line per ingredient, with its
+  quantity, unit price and total, then the FM.
+- **The buttons of the edit window stay in view** when it is taller than the app's window.
+
 ## 3.8.3 (2026-12-27)
 
 Nothing changes in the app itself: this version is the first one made by the new release process.
