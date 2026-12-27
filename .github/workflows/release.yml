@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a version tag (v3.0.0) builds the desktop installers for Windows, macOS and
+# Pushing a version tag (v3.0.0) builds the desktop installers for Windows and
 # Linux and publishes them as a GitHub release. The tag must match package.json's
 # version, and CHANGELOG.md must have a section for it. "Start a release"
 # (start-release.yml) creates the tag from GitHub's web page and starts this workflow on it.
@@ -13,6 +13,12 @@ name: Release
 #   sign     holds the updater key (the "release" environment, which can ask for an
 #            approval): runs the Tauri CLI on finished files, and no install script
 #   publish  the only job that can write to the repository: runs nothing but gh
+#
+# There is no macOS version for now: GitHub often has no Mac free, which held up every release. The
+# steps for it are still here. To bring it back:
+#   - add { os: macos-latest, args: --target universal-apple-darwin } to the build matrix
+#   - add .dmg and .app.tar.gz to the endings the sign job checks, and the .dmg to its notes
+#   - add darwin-x86_64 and darwin-aarch64 to REQUIRED_PLATFORMS in scripts/updater-manifest.js
 #
 # A pull request that changes the release files rehearses all of it but publishing, with a
 # throwaway key.
@@ -60,10 +66,6 @@ jobs:
         include:
           - os: windows-latest
             args: ""
-          # An Intel machine, though the app is for both: GitHub often has no Apple silicon one free
-          # ("capacity constraints"), and cancels the job after 15 minutes.
-          - os: macos-26-intel
-            args: --target universal-apple-darwin
           # The oldest supported Ubuntu, so the Linux builds run on as many distributions as possible.
           - os: ubuntu-22.04
             args: ""
@@ -144,7 +146,7 @@ jobs:
       - name: Check every system's installers are there
         run: |
           ls release/assets
-          for ending in -setup.exe .msi .dmg .AppImage .deb .rpm .app.tar.gz; do
+          for ending in -setup.exe .msi .AppImage .deb .rpm; do
             test "$(find release/assets -name "*$ending" | wc -l)" = 1 || { echo "::error::expected one $ending"; exit 1; }
           done
 
@@ -172,7 +174,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           awk -v v="$VERSION" '$0 ~ "^## " v " " {found=1; next} /^## / {found=0} found' CHANGELOG.md > changes.md
           {
-            echo "**Installation:** download the installer for your system below (Windows: \`…-setup.exe\`, macOS: \`.dmg\`, Linux: \`.AppImage\` or \`.deb\`), then run it. No other software is needed."
+            echo "**Installation:** download the installer for your system below (Windows: \`…-setup.exe\`, Linux: \`.AppImage\` or \`.deb\`), then run it. No other software is needed."
             echo
             cat changes.md
           } > release/notes.md

@@ -31,8 +31,8 @@ const KINDS = [
   { ending: ".rpm", os: "linux", installer: "rpm", main: false },
 ];
 
-/** The entries the app needs on every system it is released for. */
-export const REQUIRED_PLATFORMS = ["windows-x86_64", "darwin-x86_64", "darwin-aarch64", "linux-x86_64"];
+/** The entries the app needs on every system it is released for (not macOS for now, see release.yml). */
+export const REQUIRED_PLATFORMS = ["windows-x86_64", "linux-x86_64"];
 
 /**
  * The architectures an asset's name says it is built for. The macOS app is released as

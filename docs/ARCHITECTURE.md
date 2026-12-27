@@ -206,7 +206,7 @@ history toolbar is not rebuilt while one of its controls has focus.
 - `tauri.conf.json`: the window, a strict content security policy (only the app's own files and
   Tauri's IPC; fonts ship in `src/fonts/`; `'wasm-unsafe-eval'` lets the text reader compile
   its WebAssembly), the updater (only updates signed for the version announced), and the installers: NSIS and MSI in French on
-  Windows, a universal `.dmg` (ad-hoc signed) on macOS, `.AppImage` and `.deb` on Linux. The
+  Windows, a universal `.dmg` (ad-hoc signed) on macOS (not released for now), `.AppImage` and `.deb` on Linux. The
   version is read from `package.json`.
 - `capabilities/default.json`: the main window gets Tauri's core permissions only.
 
@@ -299,7 +299,7 @@ are not covered.
 
 CI (`.github/workflows/ci.yml`) runs `check` and coverage on Node 22 and 24, the browser tests,
 and on Windows `check:rust`, a build of the installer and `test:update`, on every push to `main`
-and every pull request. The release workflow builds the installers for the three systems, and
+and every pull request. The release workflow builds the installers for Windows and Linux, and
 publishes them only once `test:update` has passed on the Windows one, its update signature included.
 Its jobs are split so that code from a dependency never meets a secret: `build` compiles them with a
 throwaway key and a read-only token, `sign` holds the updater key and runs no install script, and

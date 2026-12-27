@@ -7,6 +7,7 @@
 - **The top right corner is quiet when all is well**: the number of trades (already on the _Historique_
   tab) and _enregistré sur ce PC_ are gone. Problems with saving or loading still show there. Hover the
   app's name to see where the data file is.
+- **No new macOS versions for now.** The app keeps working on a Mac, but stays at 3.8.1.
 
 ### Fixed
 

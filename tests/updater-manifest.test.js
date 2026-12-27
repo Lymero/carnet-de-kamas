@@ -56,8 +56,16 @@ test("a macOS app named without an architecture is the universal build", () => {
 
 test("a release missing a system's update is refused", () => {
   assert.throws(
-    () => manifest(signed(ARTIFACTS.filter((name) => !name.endsWith(".app.tar.gz")))),
-    /no signed update for darwin-x86_64, darwin-aarch64/,
+    () => manifest(signed(ARTIFACTS.filter((name) => !name.endsWith(".AppImage")))),
+    /no signed update for linux-x86_64/,
+  );
+});
+
+test("a release without a macOS app has no update for it", () => {
+  const { platforms } = manifest(signed(ARTIFACTS.filter((name) => !name.endsWith(".app.tar.gz"))));
+  assert.deepEqual(
+    Object.keys(platforms).filter((key) => key.startsWith("darwin")),
+    [],
   );
 });
 
