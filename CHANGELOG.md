@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.8.3 (2026-12-27)
+
+Nothing changes in the app itself: this version is the first one made by the new release process.
+
+### Changed
+
+- **The Windows app is tested on GitHub before each release**: opening your data, saving, and
+  restarting are checked in the real app, not only in a browser.
+
 ## 3.8.2 (2026-12-27)
 
 ### Changed
