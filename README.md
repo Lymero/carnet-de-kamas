@@ -167,7 +167,7 @@ carnet-de-kamas/
 ├── playwright.config.js    browser tests (tests/e2e/)
 ├── playwright.desktop.config.js  tests of the built desktop app (tests/desktop/)
 ├── .prettierrc.json        formatting (Prettier); .editorconfig for editors
-├── .github/workflows/      CI on every push; installers on every version tag
+├── .github/workflows/      CI on every push; a release for every new version
 ├── docs/
 │   ├── ARCHITECTURE.md     layers, data flow, design decisions
 │   └── DATA-MODEL.md       data file, validation, catalog format
@@ -240,9 +240,8 @@ npm run check:all        # everything, including Rust and the browser tests
 | `npm run build:catalog` | Regenerates the item catalog (see below).                           |
 
 CI runs `check` and `test:coverage` on Node 22 and 24, `test:e2e`, and on Windows `check:rust`, a
-build of the installer and `test:update`, for every push to `main` and every pull request. Failed
-browser runs upload the Playwright report and traces. `test:desktop` runs locally only (see Making a
-release): WebView2 on GitHub's runners ignores the DevTools arguments it needs. `test:update` runs
+build of the installer, `test:update` and `test:desktop`, for every push to `main` and every pull
+request. Failed browser and desktop runs upload the Playwright report and traces. `test:update` runs
 in CI only, because it replaces the installed app and its data: it installs the previous release,
 updates it with the new installer and checks that the app opens with its data intact.
 
@@ -291,20 +290,26 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
 
 1. Move the _Unreleased_ entries of `CHANGELOG.md` under a new `## X.Y.Z (date)` heading, and set
    the same `version` in `package.json` (the desktop app takes its version from it).
-2. On Windows, check the real app: `npm run build:desktop && npm run test:desktop`.
-3. Commit, then tag and push: `git tag -a vX.Y.Z -m "Carnet de Kamas X.Y.Z" && git push origin main vX.Y.Z`.
-   Without a computer at hand, once the version is on `main` and its CI has passed: on GitHub, _Actions_ ›
-   _Start a release_ › _Run workflow_ (`.github/workflows/start-release.yml`) creates the tag and starts
-   the next step. A published release and its tag are locked, so never create the tag with a temporary release.
-4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
+2. Merge that into `main`. Once CI has passed there, _Start a release_
+   (`.github/workflows/start-release.yml`) creates the `vX.Y.Z` tag and starts the next step. A merge
+   that keeps the version releases nothing, so small changes can wait under _Unreleased_.
+3. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
    and `CHANGELOG.md` agree and runs the checks and browser tests. At the same time, it builds the
-   installers on Windows and Linux. It goes on only if all of that succeeds.
-5. If the `release` environment asks for an approval (see below), the workflow waits there: open the
-   run on GitHub, then _Review deployments_ › _release_ › _Approve and deploy_.
-6. It signs the updates, writes the update feed (`latest.json`, built by
+   installers on Windows and Linux, and runs `test:desktop` on the Windows app. It goes on only if
+   all of that succeeds.
+4. It then waits for your approval: open the run on GitHub, from a phone if you like, then _Review
+   deployments_ › _release_ › _Approve and deploy_.
+5. It signs the updates, writes the update feed (`latest.json`, built by
    `scripts/updater-manifest.js`), checks the Windows installer's signature and tries it as an update
    of the previous release (`test:update`), and publishes everything with that version's CHANGELOG
    section as notes. Installed apps then offer the update.
+
+The approval comes from the _Required reviewers_ of the `release` environment (_Settings_ ›
+_Environments_). Without one, a merge does not start a release: _Start a release_ fails and says so,
+because nothing would wait for a yes before publishing. To start one by hand, use _Actions_ ›
+_Start a release_ › _Run workflow_, or push the tag from a computer:
+`git tag -a vX.Y.Z -m "Carnet de Kamas X.Y.Z" && git push origin vX.Y.Z`. A published release and its
+tag are locked, so never create the tag with a temporary release.
 
 A pull request that changes the release files rehearses all this on both systems, with a
 throwaway key, and publishes nothing.

@@ -2,8 +2,8 @@ name: Release
 
 # Pushing a version tag (v3.0.0) builds the desktop installers for Windows and
 # Linux and publishes them as a GitHub release. The tag must match package.json's
-# version, and CHANGELOG.md must have a section for it. "Start a release"
-# (start-release.yml) creates the tag from GitHub's web page and starts this workflow on it.
+# version, and CHANGELOG.md must have a section for it. "Start a release" (start-release.yml)
+# creates the tag and starts this workflow on it when a new version reaches main.
 #
 # The release also carries the update feed, latest.json, which installed apps read to
 # update themselves (plugins.updater in src-tauri/tauri.conf.json).
@@ -124,6 +124,19 @@ jobs:
           path: installers/
           if-no-files-found: error
           retention-days: 7
+
+      # The app just built, in its real window: a failure stops the release before it is signed.
+      - name: Test the Windows app
+        if: runner.os == 'Windows'
+        run: npm run test:desktop
+      - if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
 
   sign:
     # The only job that sees the updater key.

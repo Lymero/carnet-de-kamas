@@ -284,9 +284,9 @@ data. Every test also fails on any page error, console error or failed request.
 protocol when asked (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), so Playwright connects to the
 app's window, on a temporary `$CARNET_DATA` file. It checks loading, the backup, saving through
 the Rust commands, the bundled fonts, and that nothing logs to the console (so the security
-policy blocks nothing). It runs locally, before each release: on GitHub's Windows runners the
-app starts fine, but WebView2 ignores the DevTools arguments (its processes start with Tauri's
-default arguments only, whether these come from the environment or the registry policy).
+policy blocks nothing). It runs in CI and before each release is signed. GitHub's Windows runners
+run everything as administrator, where WebView2 ignores that variable: on CI, the test asks through
+the machine-wide registry policy instead, and removes it afterwards.
 
 `npm run test:update` (`tests/desktop/install-update.js`) covers what that leaves out, the
 installer: it installs the latest earlier release on a data file, runs the new installer with the
@@ -298,9 +298,11 @@ to run outside CI. It starts the installer itself, so the app's own check for up
 are not covered.
 
 CI (`.github/workflows/ci.yml`) runs `check` and coverage on Node 22 and 24, the browser tests,
-and on Windows `check:rust`, a build of the installer and `test:update`, on every push to `main`
-and every pull request. The release workflow builds the installers for Windows and Linux, and
-publishes them only once `test:update` has passed on the Windows one, its update signature included.
+and on Windows `check:rust`, a build of the installer, `test:update` and `test:desktop`, on every
+push to `main` and every pull request. When a version without a tag passes on `main`,
+`start-release.yml` tags it and starts the release workflow. That one builds the installers for
+Windows and Linux, runs `test:desktop` on the Windows app, waits for an approval, and publishes only
+once `test:update` has passed on the Windows installer, its update signature included.
 Its jobs are split so that code from a dependency never meets a secret: `build` compiles them with a
 throwaway key and a read-only token, `sign` holds the updater key and runs no install script, and
 `publish`, the only job that can write to the repository, runs nothing but `gh`.
