@@ -45,24 +45,42 @@ export function createDialogs(dialog, { state, actions }) {
     if (!dialog.open) dialog.showModal();
   }
 
+  /**
+   * What the craft was made of and what each ingredient cost, then its FM.
+   * @param {NonNullable<Trade["recipe"]>} recipe
+   * @param {number|undefined} runes
+   * @param {string} forged  the FM sessions, as HTML; empty when there is only one
+   * @returns {string} HTML
+   */
+  function recipeTable(recipe, runes, forged) {
+    const { catalog } = state.get();
+    const rows = recipe.map(
+      ([id, qty, price]) =>
+        `<tr><td class="q num">${esc(qty)}×</td><td>${esc(catalog.ingredientName(id))}</td><td class="u num">${formatKamas(price)}</td><td class="num">${formatKamas(price == null ? null : qty * price)}</td></tr>`,
+    );
+    const fm = runes
+      ? `<tfoot><tr><td></td><td colspan="2">FM${forged && `<small>${forged}</small>`}</td><td class="num">${formatKamas(runes)}</td></tr></tfoot>`
+      : "";
+    return `<table class="recipe">
+        <caption>Recette enregistrée</caption>
+        <thead><tr><th scope="col">Qté</th><th scope="col">Ingrédient</th><th scope="col">Prix à l'unité</th><th scope="col">Total</th></tr></thead>
+        <tbody>${rows.join("")}</tbody>
+        ${fm}
+      </table>`;
+  }
+
   /** @param {Trade} trade */
   function openEditor(trade) {
-    const { catalog } = state.get();
     const sessions = fmSessions(trade);
     const forged =
       sessions.length > 1
-        ? ` (${sessions.map((s) => `${formatCompact(s.amount)} le ${esc(formatShortDate(s.date))}`).join(", ")})`
+        ? sessions.map((s) => `${formatCompact(s.amount)} le ${esc(formatShortDate(s.date))}`).join(", ")
         : "";
     const recipe =
       isCraft(trade) && trade.recipe?.length
-        ? `<div class="hint">Recette enregistrée : ${trade.recipe
-            .map(
-              ([id, qty, price]) =>
-                `${esc(qty)}× ${esc(catalog.ingredientName(id))}${price != null ? ` à ${formatCompact(price)}` : ""}`,
-            )
-            .join(", ")}${trade.runes ? ` · runes ${formatCompact(trade.runes)}${forged}` : ""}</div>`
+        ? recipeTable(trade.recipe, trade.runes, forged)
         : trade.runes
-          ? `<div class="hint">dont FM ${formatCompact(trade.runes)}${forged}</div>`
+          ? `<div class="hint">dont FM ${formatCompact(trade.runes)}${forged && ` (${forged})`}</div>`
           : "";
     show(
       `
