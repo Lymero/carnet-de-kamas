@@ -21,7 +21,8 @@ Download the installer for your system from the
 
 - **Windows**: `Carnet de Kamas_<version>_x64-setup.exe` (or the `.msi`). Windows SmartScreen may
   warn that the publisher is unknown: _Informations complémentaires_ › _Exécuter quand même_.
-- **macOS**: the `.dmg`. The first time, macOS refuses an app from an unidentified developer:
+- **macOS**: no new versions for now. The last one is the `.dmg` of
+  [3.8.1](https://github.com/Lymero/carnet-de-kamas/releases/tag/v3.8.1). The first time, macOS refuses an app from an unidentified developer:
   open _Réglages Système_ › _Confidentialité et sécurité_ and click _Ouvrir quand même_.
 - **Linux**: the `.AppImage` (make it executable, then run it) or the `.deb`.
 
@@ -296,8 +297,8 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
    _Start a release_ › _Run workflow_ (`.github/workflows/start-release.yml`) creates the tag and starts
    the next step. A published release and its tag are locked, so never create the tag with a temporary release.
 4. The _Release_ workflow (`.github/workflows/release.yml`) checks that the tag, `package.json`
-   and `CHANGELOG.md` agree and runs the checks and browser tests. It then builds the installers
-   on Windows, macOS and Linux.
+   and `CHANGELOG.md` agree and runs the checks and browser tests. At the same time, it builds the
+   installers on Windows and Linux. It goes on only if all of that succeeds.
 5. If the `release` environment asks for an approval (see below), the workflow waits there: open the
    run on GitHub, then _Review deployments_ › _release_ › _Approve and deploy_.
 6. It signs the updates, writes the update feed (`latest.json`, built by
@@ -305,7 +306,7 @@ See the docstring in `scripts/build_catalog.py` for what is included and how rec
    of the previous release (`test:update`), and publishes everything with that version's CHANGELOG
    section as notes. Installed apps then offer the update.
 
-A pull request that changes the release files rehearses all this on the three systems, with a
+A pull request that changes the release files rehearses all this on both systems, with a
 throwaway key, and publishes nothing.
 
 **The updater key.** Installed apps only accept updates signed with the key whose public half is
