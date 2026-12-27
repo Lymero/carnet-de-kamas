@@ -49,10 +49,8 @@ jobs:
 
   desktop:
     # The Tauri app: Rust format, lint and tests, then a build of the installer, which is
-    # tried on this machine as an update of the previous release. The tests that use the app's
-    # window (npm run test:desktop) run locally before each release: on GitHub's runners,
-    # WebView2 ignores the DevTools arguments they rely on (the runner's WebView2 starts with
-    # Tauri's default arguments only, whether they come from the environment or the registry).
+    # tried on this machine as an update of the previous release, then the tests that use the
+    # built app's window.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -73,3 +71,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: npm run test:update -- src-tauri/target/release/bundle/nsis/*-setup.exe
+      - run: npm run test:desktop
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

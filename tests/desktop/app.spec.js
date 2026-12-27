@@ -1,12 +1,13 @@
 // The real desktop app, built with `npm run build:desktop`, driven through WebView2's
 // DevTools protocol (Windows only). Run with `npm run test:desktop`.
 // The app runs on a temporary data file ($CARNET_DATA), never on the real one.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium, expect, test } from "@playwright/test";
 
 const EXE =
@@ -14,6 +15,16 @@ const EXE =
   fileURLToPath(new URL("../../src-tauri/target/release/carnet-de-kamas.exe", import.meta.url));
 const DEVTOOLS_PORT = 9339;
 const DEVTOOLS = `http://127.0.0.1:${DEVTOOLS_PORT}`;
+const DEVTOOLS_ARGUMENT = `--remote-debugging-port=${DEVTOOLS_PORT}`;
+/**
+ * GitHub's Windows machines run everything as administrator, and WebView2 then ignores its
+ * environment variables: it only takes extra arguments from this machine-wide key, one value
+ * per app. https://learn.microsoft.com/microsoft-edge/webview2/concepts/security
+ */
+const WEBVIEW2_ARGUMENTS_KEY = "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
+/** Only on CI's throwaway machines: a PC's settings are never touched. */
+const USES_MACHINE_KEY = process.platform === "win32" && Boolean(process.env.CI);
+const run = promisify(execFile);
 /** Where Tauri serves the app on Windows. */
 const APP_URL = "http://tauri.localhost/";
 
@@ -41,12 +52,16 @@ test.beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "carnet-desktop-"));
   dataFile = join(dir, "carnet.json");
   await writeFile(dataFile, JSON.stringify(stored));
+  if (USES_MACHINE_KEY) {
+    await run("reg", ["add", WEBVIEW2_ARGUMENTS_KEY, "/v", basename(EXE), "/d", DEVTOOLS_ARGUMENT, "/f"]);
+  }
   await startApp();
 });
 
 test.afterAll(async () => {
   await browser?.close();
   app?.kill();
+  if (USES_MACHINE_KEY) await run("reg", ["delete", WEBVIEW2_ARGUMENTS_KEY, "/v", basename(EXE), "/f"]);
   if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -56,7 +71,7 @@ async function startApp() {
     env: {
       ...process.env,
       CARNET_DATA: dataFile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEVTOOLS_PORT}`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: DEVTOOLS_ARGUMENT,
     },
     stdio: "ignore",
   });
