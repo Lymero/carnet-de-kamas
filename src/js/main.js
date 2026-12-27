@@ -16,7 +16,6 @@ import { ItemCatalog } from "./data/catalog.js";
 import { createDesktopStore, createLocalStore, createMemoryStore, describeStoreError } from "./data/store.js";
 import { tauriFile } from "./data/tauri-file.js";
 import { todayIso } from "./domain/dates.js";
-import { plural } from "./domain/text.js";
 import { isOpen } from "./domain/trade.js";
 import { go, resolveView } from "./router.js";
 import { createState } from "./state.js";
@@ -40,7 +39,7 @@ const initial = {
   prices: {},
   catalog: ItemCatalog.empty(),
   view: "en-cours",
-  status: { text: "Chargement…", warn: false },
+  warning: "",
 };
 const state = createState(initial);
 
@@ -80,13 +79,10 @@ async function start() {
   };
 
   const { store, dataPath } = await connectStorage();
-  if (dataPath) els.status.title = `Fichier de données : ${dataPath}`;
+  if (dataPath) need("h1").title = `Fichier de données : ${dataPath}`;
   state.set({
     storage: store.mode,
-    status:
-      store.mode === "memory"
-        ? { text: "Sauvegarde indisponible : rien n'est enregistré dans ce mode.", warn: true }
-        : { text: "Connexion…", warn: false },
+    warning: store.mode === "memory" ? "Sauvegarde indisponible : rien n'est enregistré dans ce mode." : "",
   });
 
   const actions = createActions({ store, state });
@@ -160,10 +156,7 @@ async function start() {
   // ----- rendering -----
   /** @param {import("./state.js").AppState} s @param {Set<string>} changed */
   function paint(s, changed) {
-    if (changed.has("status")) {
-      els.status.textContent = s.status.text;
-      els.status.classList.toggle("warn", s.status.warn);
-    }
+    if (changed.has("warning")) els.status.textContent = s.warning;
     if (changed.has("view")) {
       $$("#tabs a").forEach((a) => a.toggleAttribute("aria-current", false));
       $(`#tabs a[data-v="${s.view}"]`)?.setAttribute("aria-current", "page");
@@ -179,17 +172,14 @@ async function start() {
     }
   }
   state.subscribe(paint);
-  paint(state.get(), new Set(["status", "view", "trades"]));
+  paint(state.get(), new Set(["warning", "view", "trades"]));
 
   // ----- data -----
   const loadTimer = setTimeout(() => {
     state.set({
-      status: {
-        text: state.get().loaded
-          ? "Données peut-être pas à jour (connexion lente)."
-          : "Impossible de joindre la sauvegarde pour l'instant.",
-        warn: true,
-      },
+      warning: state.get().loaded
+        ? "Données peut-être pas à jour (connexion lente)."
+        : "Impossible de joindre la sauvegarde pour l'instant.",
     });
   }, LOAD_TIMEOUT_MS);
 
@@ -199,16 +189,14 @@ async function start() {
       state.set({ trades, loaded: true });
       if (confirmed) {
         clearTimeout(loadTimer);
-        // Also replaces a warning shown by the timer or a lost connection.
-        if (store.mode !== "memory") {
-          state.set({ status: { text: `${plural(trades.length, "opération")} · enregistré sur ce PC`, warn: false } });
-        }
+        // Clears a warning shown by the timer or a lost connection.
+        if (store.mode !== "memory") state.set({ warning: "" });
       }
       if (first) showView();
     },
     (error) => {
       clearTimeout(loadTimer);
-      state.set({ loaded: true, status: { text: describeStoreError(error), warn: true } });
+      state.set({ loaded: true, warning: describeStoreError(error) });
     },
   );
 
@@ -229,10 +217,7 @@ async function start() {
 start().catch((error) => {
   console.error(error);
   const status = $("#status");
-  if (status) {
-    status.textContent = "Le carnet n'a pas pu démarrer : relance-le.";
-    status.classList.add("warn");
-  }
+  if (status) status.textContent = "Le carnet n'a pas pu démarrer : relance-le.";
   const view = $("#view");
   if (view) view.innerHTML = `<div class="empty">Impossible d'afficher le carnet.</div>`;
 });

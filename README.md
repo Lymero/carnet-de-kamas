@@ -36,7 +36,7 @@ install the next one by hand once.
 
 **Your data** is one file, `carnet.json`, in your per-user folder: `%APPDATA%\Carnet de Kamas\`
 on Windows, `~/Library/Application Support/Carnet de Kamas/` on macOS,
-`~/.local/share/carnet-de-kamas/` on Linux. Hover the status line (top right) to see the exact
+`~/.local/share/carnet-de-kamas/` on Linux. Hover the app's name (top left) to see the exact
 path.
 
 - One readable JSON file with every trade and remembered price (format in
