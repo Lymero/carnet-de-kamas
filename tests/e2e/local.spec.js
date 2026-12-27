@@ -12,7 +12,7 @@ const readDataFile = async () => JSON.parse(await readFile(E2E_DATA_FILE, "utf8"
 
 test("trades are saved to the data file and are still there after a reload", async ({ page }) => {
   await openApp(page, { catalog: false });
-  await expect(page.locator("#status")).toContainText("enregistré sur ce PC");
+  await expect(page.locator("#status")).toBeEmpty(); // no warning: the server saves
   const item = uniqueItem("Coiffe");
   await addTrade(page, { item, cat: "resale", cost: "250k", expected: "400k", date: "2026-01-10", tax: 2 });
 
@@ -20,7 +20,6 @@ test("trades are saved to the data file and are still there after a reload", asy
   expect(saved).toMatchObject({ cost: 250000, expected: 400000, sold: false, hdvTax: 2, schemaVersion: 1 });
 
   await page.reload();
-  await expect(page.locator("#status")).toContainText("enregistré sur ce PC");
   await page.click('#tabs a[data-v="historique"]');
   await expect(page.locator("#h-results tbody tr", { hasText: item })).toHaveCount(1);
 });

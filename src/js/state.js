@@ -14,7 +14,7 @@
  * @property {Record<string, number>} prices  last unit price per ingredient id
  * @property {import("./data/catalog.js").ItemCatalog} catalog
  * @property {string} view                one of config.VIEWS
- * @property {{text: string, warn: boolean}} status
+ * @property {string} warning            what is wrong with saving or loading; empty when all is well
  */
 
 /** @typedef {ReturnType<typeof createState<AppState>>} State */

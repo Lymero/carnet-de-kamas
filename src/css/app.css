@@ -159,7 +159,7 @@ h3 {
 }
 header.top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
@@ -167,11 +167,9 @@ header.top {
 header.top h1 {
   margin-right: auto;
 }
+/* Only shows problems: empty when all is well. */
 .status {
   font-size: 13px;
-  color: var(--muted);
-}
-.status.warn {
   color: var(--bad);
 }
 .update {
@@ -276,10 +274,6 @@ header.top h1 {
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
-}
-/* Light / dark (ui/theme.js), level with the title's text. */
-#theme {
-  align-self: center;
 }
 .icon-btn:hover {
   color: var(--ink);
@@ -1517,6 +1511,12 @@ textarea {
   }
   .wrap {
     padding: 12px 16px 40px;
+  }
+  /* Messages go under the title, so the theme button stays in its corner. */
+  .status:not(:empty),
+  .update {
+    order: 1;
+    flex-basis: 100%;
   }
   .split {
     grid-template-columns: 1fr;
