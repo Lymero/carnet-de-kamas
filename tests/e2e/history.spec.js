@@ -315,8 +315,10 @@ test("the headers and totals stay in view while the page scrolls", async ({ page
   await page.fill("#i-text", paste);
   await page.getByRole("button", { name: "Importer", exact: true }).click();
   await expect(rows(page)).toHaveCount(42);
-  await expect(page.locator("#h-results tfoot")).toBeInViewport({ ratio: 1 });
+  // Not quite 1: Chrome can count a sticky element up to half a pixel away from where it draws it.
+  const inView = { ratio: 0.98 };
+  await expect(page.locator("#h-results tfoot")).toBeInViewport(inView);
   await page.evaluate(() => window.scrollTo(0, 700));
-  await expect(page.locator("#h-results thead")).toBeInViewport({ ratio: 1 });
-  await expect(page.locator("#h-results tfoot")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#h-results thead")).toBeInViewport(inView);
+  await expect(page.locator("#h-results tfoot")).toBeInViewport(inView);
 });
